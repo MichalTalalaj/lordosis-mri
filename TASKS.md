@@ -1,12 +1,12 @@
 # TASKS.md
-
+ 
 One task per session (see AGENTS.md). Status: `todo` / `done` / `blocked`.
 Order: T00 → T01 → T02 → T03 → (T04) → T05 → T06 → T07 → T08 → T09 → T10 → T11 → T12 → T13 → T14 → T15.
 Each report in `reports/` must end with `## Verification` (AGENTS.md, safety rails).
 TRIPOD+AI item numbers are given as [TRIPOD x] so T14 knows where each output belongs.
-
+ 
 ---
-
+ 
 ## T00 — Scaffold and environment
 Status: todo
 **Context:** the repo already has `AGENTS.md`, `TASKS.md`, `DATASET_REPORT.md` and a starter `.gitignore`. Extend the `.gitignore`, don't replace it.
@@ -18,9 +18,9 @@ Status: todo
 - README: setup on Windows with uv (PowerShell commands), how to set `LORDOSIS_DATA_ROOT`, how to run tests.
 **Checks:** `uv run python -m lordosis.env_check` shows the GPU and the data root; `uv run pytest` passes; `git status` lists no data files.
 **Notes:**
-
+ 
 ---
-
+ 
 ## T01 — Manifest, subject groups and metadata (data filtering, step 1)
 Status: todo
 **Outputs:** `cache/manifest.csv` (gitignored); `reports/T01_manifest.md`.
@@ -33,9 +33,9 @@ Status: todo
 **Report [TRIPOD 5a, 5b, 6b, 11, 20a]:** counts at each filtering step (folders → sagittal present → mask present → non-duplicate), every exclusion with its reason, study year range, missingness per metadata field, group sizes and why each merge happened.
 **Checks:** P036/P047 in one group; the alias mapping is stable on rerun; the counts add up at every step.
 **Notes:**
-
+ 
 ---
-
+ 
 ## T02 — Geometry utilities and tests
 Status: todo
 **Do (`geometry.py`):** pixel → mm conversion; total-least-squares (PCA) line fit in mm; endplate tilt and the signed LL formula from AGENTS.md; boundary pixels of component A touching component B (dilation by k px), with a fallback to A's superior boundary; trimming to the central 80% of the endplate.
@@ -47,9 +47,9 @@ Status: todo
 - Rotating the whole synthetic image by ±15° leaves LL unchanged within 1°.
 **Checks:** all tests pass; the report shows a table of synthetic cases (true vs recovered).
 **Notes:**
-
+ 
 ---
-
+ 
 ## T03 — Ground truth from mask geometry (data filtering, step 2)
 Status: done
 **Goal:** one reference LL per usable volume, computed automatically from the masks, with automatic exclusion of volumes where the geometry is unreliable. **No manual annotation.**
@@ -59,26 +59,26 @@ Status: done
 2. **Components** of class 1 (bone) and class 2 (disc) on that slice: 8-connected, drop those under 20 mm², ordered by superior–inferior centroid.
 3. **Anchor on the discs, not the lowest bone component.** The L5/S1 disc is the lowest disc with bone directly above and below, where the bone below is sacrum-like (area ≥ 0.8 × median bone area). S1 = the bone below it. Walk upward bone/disc/bone: L5 … L1 (L1 = 5th bone above S1), requiring a disc between each pair. If the chain breaks, exclude the volume. Don't guess.
 4. **Endplates:** S1 superior endplate = S1 boundary touching the L5/S1 disc. L1 superior endplate = L1 boundary touching the T12/L1 disc (fallback: L1's superior boundary). Use the T02 functions.
-5. **Automatic exclusion flags:** chain_broken, s1_not_sacrum_like, high_residual (endplate fit RMS > 1.5 mm), slice_unstable (|LL − LL on slice ±1| > 5°), out_of_range (LL < 0° or > 90°), truncated_at_border (the L1 or S1 component touches the image border on the measurement slice, i.e. the vertebra is cut off by the field of view; team decision 17 Dec 2026 after P173). Any flag → `included = false` with a reason. Thresholds live in a config and are printed in the report.
+5. **Automatic exclusion flags:** chain_broken, s1_not_sacrum_like, high_residual (endplate fit RMS > 1.5 mm), slice_unstable (|LL − LL on slice ±1| > 5°), out_of_range (LL < 0° or > 90°), truncated_at_border (any boundary pixel used for the L1 or S1 superior-endplate fit lies within 2 px of an image edge, i.e. the endplate itself is cut off by the field of view; team decision 17 Dec 2026 after P173. The rest of the bone may touch the border: the sacrum normally extends to the bottom edge, and that is not a reason to exclude). Any flag → `included = false` with a reason. Thresholds live in a config and are printed in the report.
 **QC image:** slice with mask contours, components labelled T12 / L1…L5 / S1, extended endplate lines, LL value, flags. Contact sheet: thumbnails in a grid, flagged ones first, sortable by LL.
 **Report [TRIPOD 7, 8a, 11, 20a]:** a plain-language description of how the angle is measured (with one schematic figure using a synthetic mask, no patient data, saved via `plotting.py`); counts excluded per flag; LL distribution (histogram) of included volumes; how many volumes changed level compared with the old "lowest bone = S1" rule; stated limitation: reference = mask-derived geometry, not a radiologist's measurement.
 **Checks:** every usable volume has a row and a PNG; included LL values are all finite; the T02 tests still pass; neighbouring-slice agreement is summarised (median |Δ|).
 **Notes:**
-- Continued the automatic labels, private QC gallery, synthetic schematic, histogram and report. Added the team's whole-component border exclusion on the measurement slice only. No angles were corrected.
-- The masks yielded a lower-back curve angle for 151 of 160 usable scans. The automatic checks retained 56 and excluded 104. Border contact alone accounted for 62 exclusions. In 69 scans the S1 component reached the bottom edge. P173 was excluded. Median LL was 48.4° with an interquartile range of 42.4° to 54.0°.
-- Ran `uv run pytest tests/test_labels.py -k border -q --tb=line`, `uv run python -m lordosis.labels`, `uv run ruff format .`, `uv run ruff check --fix .`, `uv run python -m lordosis.labels_report --verify` (runs `uv run pytest`) and `uv run python -m lordosis.labels_report` to regenerate from saved CSV and JSON. Used cmd.exe with UV_CACHE_DIR=.uv-cache, PYTHONUTF8=1, UV_SYSTEM_CERTS=false and TEMP/TMP under runs because PowerShell startup failed.
-- Verification passed with 33 passed, including 9 geometry tests. Independent border check covered 306 assigned bones, 0 disagreements. Included neighbours had 112/112 pairs, median absolute change 1.8°. Checked `git status --short -uall`, `git check-ignore cache/labels_auto.csv cache/qc/index.html cache/qc/P173.png cache/labels_audit.json cache/t03_before_border.csv runs/t03_checks.json runs/t03_checks.xml runs/codex_status.json` and `git diff --check`.
-
+- Updated the border check to use the final trimmed endplate pixels on the measurement slice. Saved each fit's minimum distance to the frame, regenerated the labels, private QC gallery, figures and report, and compared the measurements with `cache/t03_whole_bone.csv`. All previous measurements matched exactly.
+- The masks yielded a lower-back curve angle for 151 of 160 usable scans. The automatic checks retained 117 and excluded 43. Checking the fitted edges instead of the entire bones increased the retained count from 56 to 117. Median LL was 46.0° with an interquartile range of 41.0° to 51.8°. The border check flagged P053 and P173. Both had L1 fits on the top edge.
+- All 41 tests passed, including 9 geometry tests. Mask audit covered 302 fits, 0 disagreements. Included neighbours had 234/234 pairs, median absolute change 1.6°. The audit initially counted an extra disc touching S1 in P131. Checking contact with the bone above resolved it without changing labels.
+- Ran `uv run pytest tests/test_labels.py -k border -q --tb=line`, `uv run python -m lordosis.labels`, `uv run ruff format .`, `uv run ruff check --fix .`, `uv run python -m lordosis.labels_report --verify` (includes `uv run pytest`) and `uv run python -m lordosis.labels_report` for regeneration from saved CSV and JSON. Used cmd.exe with UV_CACHE_DIR=.uv-cache, PYTHONUTF8=1, UV_SYSTEM_CERTS=false, TEMP and TMP under runs, and MPLCONFIGDIR=runs/mpl because PowerShell startup failed.
+ 
 ---
-
+ 
 ## T04 — HUMAN (optional): angle sanity check
 Status: todo
 **Codex prepares only:** `cache/qc/review.csv` (alias, LL, flags, included, verdict, note) and a short instruction in `reports/T04_review_howto.md`: open `cache/qc/index.html`, look at whether the lines sit on the L1 and S1 top endplates, and write `exclude` + a reason if not.
 **Rules:** the verdict can **only exclude** a volume, never change an angle. A blank verdict = keep. The pipeline must work whether or not this is done. T05 reads the file if it exists and reports how many were checked and excluded [TRIPOD 8b, 8c].
 **Notes:**
-
+ 
 ---
-
+ 
 ## T05 — Final dataset, train/test split and CV folds
 Status: todo
 **Outputs:** `cache/dataset_final.csv`; `splits/splits.csv` (alias, subject_group, split, fold); `reports/T05_splits.md`; `reports/final/tables/` characteristics tables.
@@ -91,9 +91,9 @@ Status: todo
 - Characteristics table, overall / development / test: n, age (median, IQR, missing), sex, scanner/manufacturer, field strength, study years, LL (mean, SD, range). Plus a comparison of LL distributions, development vs test (overlaid histogram).
 - Sample-size statement: no formal calculation; all available data used; `**[TEAM TO FILL: any justification required by the course]**`.
 **Notes:**
-
+ 
 ---
-
+ 
 ## T06 — Preprocessing and Dataset (light augmentation)
 Status: todo
 **Do:**
@@ -107,9 +107,9 @@ Status: todo
 - Shapes/dtypes correct; no augmentation on validation/test; a synthetic two-endplate image keeps its angle (±1°) through resampling + augmentation.
 **Report [TRIPOD 7, 9a, 9b, 12b]:** predictor definition (one mid-sagittal T2 slice, how it is chosen, resampling, FOV, intensity scaling, 3-channel replication), the augmentation settings, and the reason they're light.
 **Notes:**
-
+ 
 ---
-
+ 
 ## T07 — Metrics, plotting style and evaluation tools
 Status: todo
 **Do:**
@@ -119,9 +119,9 @@ Status: todo
 - Train-mean baseline: out-of-fold predictions on the development set.
 **Checks:** metrics tests against hand-computed toy numbers; a bootstrap CI test on a known distribution; the test-lock logic is unit-tested (refuses a second use without `--force`).
 **Notes:**
-
+ 
 ---
-
+ 
 ## T08 — Cross-validation engine + ResNet-18
 Status: todo
 **Do:**
@@ -133,26 +133,26 @@ Status: todo
 3. OOF MAE vs the mean baseline.
 **Report:** `reports/T08_resnet_cv.md` with the CV table (per fold + mean ± SD), the fold boxplot, training curves, OOF Bland–Altman.
 **Notes:**
-
+ 
 ---
-
+ 
 ## T09 — DINOv2 ViT-B/14, frozen
 Status: todo
 **Do:** Hugging Face `facebook/dinov2-base`, frozen. Feed 518 × 518 tensors directly (**don't use the default image processor**, which crops to 224). Patch tokens `last_hidden_state[:, 1:]` → 37 × 37 × 768 (CLS token discarded). Head: Conv3×3 768→256 + BN + ReLU → Conv3×3 256→128 stride 2 + BN + ReLU → global average pool → dropout → Linear → 1.
 Because the backbone is frozen, **cache the patch features once per image (no augmentation)** to make CV and tuning fast. State in the report that this model is trained without augmentation, and why.
 **Same CV protocol, sanity checks and report structure as T08** → `reports/T09_dino_frozen_cv.md`, plus VRAM use and time per epoch.
 **Notes:**
-
+ 
 ---
-
+ 
 ## T10 — DINOv2 ViT-B/14, last 2 blocks fine-tuned
 Status: todo
 **Do:** same model as T09, but the last 2 transformer blocks (+ final layer norm) are trainable (lr 1e-5), head lr 1e-3, light augmentation, on-the-fly (no feature cache). Gradient checkpointing if VRAM requires it.
 **Same CV protocol, sanity checks and report structure as T08** → `reports/T10_dino_ft2_cv.md`.
 **Notes:**
-
+ 
 ---
-
+ 
 ## T11 — Hyperparameter tuning with Optuna (development set only)
 Status: todo
 **Do:**
@@ -163,9 +163,9 @@ Status: todo
 **Report [TRIPOD 12c, 21]:** `reports/T11_tuning.md` with the search space table, number of trials, best values, an optimisation history plot, and default vs tuned CV MAE. Note: CV scores used for tuning are optimistic, and the honest estimate is the test set (T12).
 **Checks:** the test set is never loaded (assert); `configs/final/` exists for all 3 models.
 **Notes:**
-
+ 
 ---
-
+ 
 ## T12 — Final test evaluation (single use of the test set)
 Status: todo
 **Do:**
@@ -176,9 +176,9 @@ Status: todo
 **Report [TRIPOD 12e, 12g, 23a, 23b, 14]:** `reports/T12_test_results.md`.
 **Checks:** `runs/TEST_USED.jsonl` has exactly one entry per model; the test aliases evaluated match `splits.csv` exactly.
 **Notes:**
-
+ 
 ---
-
+ 
 ## T13 — Interpretability
 Status: todo
 **Do:**
@@ -187,9 +187,9 @@ Status: todo
 - **Objective score (uses masks only for evaluation):** fraction of saliency mass inside the L1 and S1 bone regions (dilated 5 mm) vs their share of the image area. Report it per model (mean, CI) on all test images.
 **Report [TRIPOD 12e, 25]:** `reports/T13_interpretability.md`: what each method shows, the score table, and an honest plain-language reading (attention maps are suggestive, not proof).
 **Notes:**
-
+ 
 ---
-
+ 
 ## T14 — TRIPOD+AI results package for the team
 Status: todo
 **Goal:** everything the team needs to write the report and build slides, in one clean folder, **all generated by `uv run python -m lordosis.report`**.
@@ -202,9 +202,9 @@ Status: todo
 - `KEY_NUMBERS.md`: one page of headline numbers (n at each stage, test MAE ± CI per model, best model) for the presenters.
 **Checks:** every number in the markdown files is read from saved outputs (spot-check script comparing 10 random numbers against metrics.json); every TRIPOD item appears exactly once.
 **Notes:**
-
+ 
 ---
-
+ 
 ## T15 — Independent audit (fresh session, read-only)
 Status: todo
 **Run this in a NEW Codex session** that only reads the repo and the reports. Don't fix anything without asking.
@@ -220,3 +220,4 @@ Status: todo
 9. No raw data, MRI figures or identifiers are committed (`git ls-files` scan).
 10. The TRIPOD checklist has no item missing; every TEAM TO FILL is listed at the top.
 **Notes:**
+ 

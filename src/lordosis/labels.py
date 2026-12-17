@@ -15,7 +15,7 @@ from lordosis.geometry import (
     LineFit,
     Spacing,
     boundary_pixels,
-    fit_endplate,
+    fit_line,
     lordosis_deg,
     pixels_to_mm,
     trim_endplate,
@@ -102,6 +102,7 @@ def links_between(
 class Measurement:
     levels: dict[str, Component] = field(default_factory=dict)
     lines: dict[str, LineFit] = field(default_factory=dict)
+    fit_margin_px: dict[str, int] = field(default_factory=dict)
     failure: str = ""
     below_s1: int | None = None
     skipped_discs: int | None = None
@@ -160,14 +161,18 @@ def measure(mask: np.ndarray, spacing: Spacing, cfg: dict) -> Measurement:
             fallback=level == "L1",
         )
         try:
-            result.lines[level] = fit_endplate(edge, spacing)
-            if level == "L1":
-                # Audit clipping independently of the specified exclusion rules.
-                trimmed = trim_endplate(pixels_to_mm(edge, spacing))
-                result.frame_only = bool(np.all(trimmed[:, 1] == 0))
+            trimmed = trim_endplate(pixels_to_mm(edge, spacing))
+            result.lines[level] = fit_line(trimmed)
         except ValueError:
             result.failure = "chain_broken"
             return result
+        # Only the points in the final fit count. Pixel centres on the frame have margin zero.
+        points = np.rint(trimmed / spacing).astype(int)
+        result.fit_margin_px[level] = int(
+            np.minimum(points, np.array(mask.shape) - 1 - points).min()
+        )
+        if level == "L1":
+            result.frame_only = bool(np.all(points[:, 1] == 0))
     result.ll = lordosis_deg(result.lines["L1"].tilt_deg, result.lines["S1"].tilt_deg)
     return result
 
@@ -188,7 +193,7 @@ def make_row(
         else None
         for level in ("L1", "S1")
     }
-    if any(border.values()):
+    if any(margin <= cfg["border_margin_px"] for margin in main.fit_margin_px.values()):
         flags.add("truncated_at_border")
     if any(line.rms_mm > cfg["max_rms_mm"] for line in main.lines.values()):
         flags.add("high_residual")
@@ -220,6 +225,7 @@ def make_row(
     }
     for level in ("L1", "S1"):
         line = main.lines.get(level)
+        row[f"{level}_fit_margin_px"] = main.fit_margin_px.get(level)
         row[f"{level}_tilt_deg"] = line.tilt_deg if line else np.nan
         row[f"{level}_rms_mm"] = line.rms_mm if line else np.nan
     return row

@@ -92,16 +92,43 @@ def test_broken_chain_or_absent_contact() -> None:
         ("S1", (30, slice(155, None))),
     ],
 )
-def test_border_contact_on_measurement_slice_only(level: str, extension: tuple) -> None:
+def test_border_contact_away_from_fit_is_allowed(level: str, extension: tuple) -> None:
     mask = stack()
     normal = measure(mask, (1, 1), CFG)
     mask[extension] = 1
     clipped = measure(mask, (1, 1), CFG)
     row = make_row("P001", 2, clipped, normal, normal, CFG)
     assert row["LL"] == normal.ll
-    assert row["flags"] == "truncated_at_border" and not row["included"]
+    assert row["included"] and not row["flags"]
     assert row[f"{level}_at_border"]
+
+
+@pytest.mark.parametrize("distance", [0, 1, 2, 3])
+def test_border_distance_on_measurement_slice_only(distance: int) -> None:
+    normal = measure(stack(), (0.5, 0.9), CFG)
+    clipped = measure(stack()[:, 10 - distance :], (0.5, 0.9), CFG)
+    row = make_row("P001", 2, clipped, normal, normal, CFG)
+    assert row["L1_fit_margin_px"] == distance
+    assert row["flags"] == ("truncated_at_border" if distance <= 2 else "")
+    assert row["included"] == (distance > 2)
     assert make_row("P001", 2, normal, clipped, clipped, CFG)["included"]
+
+
+@pytest.mark.parametrize("posterior", [False, True])
+@pytest.mark.parametrize("width,margin", [(20, 2), (30, 3)])
+def test_border_uses_only_trimmed_s1_points(
+    posterior: bool, width: int, margin: int
+) -> None:
+    mask = stack()
+    mask[:, 130:] = 0
+    mask[:width, 130:135] = 2  # Diagonal contact adds one more point before trimming.
+    mask[:40, 135:155] = 1
+    if posterior:
+        mask = mask[::-1]
+    result = measure(mask, (0.5, 0.9), CFG)
+    row = make_row("P001", 2, result, result, result, CFG)
+    assert row["S1_fit_margin_px"] == margin
+    assert row["flags"] == ("truncated_at_border" if margin <= 2 else "")
 
 
 def test_only_target_bones_trigger_border_exclusion() -> None:

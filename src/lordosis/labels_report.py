@@ -14,7 +14,7 @@ from PIL import Image
 from skimage.measure import label, regionprops
 
 from lordosis.config import PROJECT_ROOT
-from lordosis.geometry import trim_endplate
+from lordosis.geometry import boundary_pixels, trim_endplate
 from lordosis.labels import AUDIT, CONFIG, CSV, FLAGS, LABELS, QC, SQUARE
 from lordosis.plotting import ground_truth_figures
 
@@ -23,23 +23,35 @@ RESULTS = PROJECT_ROOT / "runs/t03_checks.json"
 
 
 def audit_borders(manifest: pd.DataFrame) -> dict:
-    """Recheck assigned bones using bounding boxes from a separate labelling method."""
+    """Reconstruct fit margins from separately labelled bones and discs."""
     cfg = json.loads(AUDIT.read_text(encoding="utf-8"))["config"]
     rows = pd.read_csv(LABELS).merge(manifest[["alias", "mask_path"]], on="alias")
     checked = mismatches = inferior_s1 = 0
+    fits = wrong_margin = 0
     for row in rows.dropna(subset=["bones_below_s1"]).itertuples():
         image = nib.load(row.mask_path)
         mask = np.asarray(image.dataobj[:, :, row.slice_idx])
-        pixel_area = float(np.prod(image.header.get_zooms()[:2], dtype=float))
-        parts = regionprops(label(mask == 1, connectivity=2))
+        spacing = np.asarray(image.header.get_zooms()[:2], dtype=float)
+        pixel_area = spacing.prod()
+        bone_map = label(mask == 1, connectivity=2)
+        disc_map = label(mask == 2, connectivity=2)
+        discs = [
+            d
+            for d in regionprops(disc_map)
+            if d.area * pixel_area >= cfg["min_area_mm2"]
+        ]
         bones = sorted(
-            (p for p in parts if p.area * pixel_area >= cfg["min_area_mm2"]),
+            (
+                p
+                for p in regionprops(bone_map)
+                if p.area * pixel_area >= cfg["min_area_mm2"]
+            ),
             key=lambda p: p.centroid[1],
         )
         anchor = len(bones) - 1 - int(row.bones_below_s1)
-        for index, saved in (
-            (anchor, row.S1_at_border),
-            (anchor - 5, row.L1_at_border),
+        for index, saved, margin in (
+            (anchor, row.S1_at_border, row.S1_fit_margin_px),
+            (anchor - 5, row.L1_at_border, row.L1_fit_margin_px),
         ):
             if pd.isna(saved):
                 continue
@@ -48,7 +60,47 @@ def audit_borders(manifest: pd.DataFrame) -> dict:
             checked += 1
             mismatches += int(contact != saved)
             inferior_s1 += int(index == anchor and y1 == mask.shape[1])
-    return {"checked": checked, "mismatches": mismatches, "inferior_s1": inferior_s1}
+            if pd.isna(margin):
+                continue
+            fits += 1
+            bone = bone_map == bones[index].label
+            if index != anchor and row.l1_fallback:
+                edge = boundary_pixels(bone)
+            else:
+                above = bones[index - 1].centroid[1] if index else -np.inf
+                contacts = []
+                links = []
+                for d in discs:
+                    if not above < d.centroid[1] < bones[index].centroid[1]:
+                        continue
+                    disc = disc_map == d.label
+                    edge = boundary_pixels(bone, disc, fallback=False)
+                    if len(edge):
+                        contacts.append(edge)
+                        if index and len(
+                            boundary_pixels(
+                                bone_map == bones[index - 1].label, disc, fallback=False
+                            )
+                        ):
+                            links.append(edge)
+                # Only L1 allows a superior disc without an adjoining bone above.
+                if index == anchor or len(links) == 1:
+                    contacts = links
+                if len(contacts) != 1:
+                    wrong_margin += 1
+                    continue
+                edge = contacts[0]
+            x, y = (trim_endplate(edge * spacing) / spacing).T
+            width, height = mask.shape
+            distance = min(x.min(), y.min(), width - 1 - x.max(), height - 1 - y.max())
+            wrong_margin += int(round(distance) != margin)
+    return {
+        "checked": checked,
+        "mismatches": mismatches,
+        "inferior_s1": inferior_s1,
+        "fits": fits,
+        "wrong_margin": wrong_margin,
+    }
 
 
 def verify() -> None:
@@ -116,16 +168,20 @@ def render() -> None:
     counts = {f: sum(f in row for row in flags) for f in FLAGS}
     assigned = data.bones_below_s1.notna()
     changed = data.bones_below_s1.gt(0)
-    l1_edge = data.L1_at_border.eq(True)
-    s1_edge = data.S1_at_border.eq(True)
-    touches = l1_edge | s1_edge
+    targets = data[["L1_at_border", "S1_at_border"]]
+    bone_contact = targets.eq(True).any(axis=1)
+    margins = data[["L1_fit_margin_px", "S1_fit_margin_px"]]
+    near_edge = margins.le(cfg["border_margin_px"]).any(axis=1)
     border_flag = flags.map(lambda row: "truncated_at_border" in row)
-    border_matches = (border_flag == touches).sum()
-    edge_kept = (touches & data.included).sum()
+    border_matches = (border_flag == near_edge).sum()
+    edge_kept = (near_edge & data.included).sum()
     only_border = data["flags"].eq("truncated_at_border").sum()
     boxes = checks["border_audit"]
-    targets = data[["L1_at_border", "S1_at_border"]]
-    complete = targets.loc[included.index].notna().all(axis=1).sum()
+    complete = margins.loc[included.index].notna().all(axis=1).sum()
+    old_kept = (
+        (data.included | data["flags"].eq("truncated_at_border")) & ~bone_contact
+    ).sum()
+    affected = ", ".join(data.loc[border_flag, "alias"]) or "none"
     frame = included.l1_frame_only.eq(True).sum()
     clipped = data.l1_frame_only.eq(True).sum()
     tests = checks["tests"]
@@ -140,7 +196,7 @@ def render() -> None:
         "high_residual": rms > cfg["max_rms_mm"],
         "slice_unstable": delta.max(axis=1) > cfg["max_delta_deg"],
         "out_of_range": (data.LL < cfg["min_ll_deg"]) | (data.LL > cfg["max_ll_deg"]),
-        "truncated_at_border": touches,
+        "truncated_at_border": near_edge,
     }
     expected_flags = pd.DataFrame(rules).apply(
         lambda row: "|".join(row.index[row]), axis=1
@@ -199,14 +255,23 @@ def render() -> None:
             f"{tests} passed, including {geometry} geometry tests",
         ),
         (
-            "Independent mask bounding boxes agree with border checks",
+            "Independent bounding boxes confirm whole-bone contact for comparison",
             boxes["checked"] == targets.count().sum() > 0 and boxes["mismatches"] == 0,
             f"{boxes['checked']} assigned bones, {boxes['mismatches']} disagreements",
         ),
         (
-            "Border flag agrees with L1 or S1 contact on the measurement slice",
+            "Fit margins reconstructed from separately labelled masks",
+            boxes["fits"]
+            == margins.count().sum()
+            == data[["L1_rms_mm", "S1_rms_mm"]].count().sum()
+            > 0
+            and boxes["wrong_margin"] == 0,
+            f"{boxes['fits']} fits, {boxes['wrong_margin']} disagreements",
+        ),
+        (
+            "Border flag agrees with L1 and S1 fit margins on the measurement slice",
             border_matches == total and complete == len(included) and edge_kept == 0,
-            f"{border_matches}/{total} flags correct, both levels checked in {complete}/{len(included)} retained, {edge_kept} retained with contact",
+            f"{border_matches}/{total} flags correct, both levels checked in {complete}/{len(included)} retained, {edge_kept} retained within the border margin",
         ),
         (
             "L1 fits entirely on the top image edge excluded",
@@ -216,7 +281,7 @@ def render() -> None:
     ]
     text = f"""# Automatic reference angles
 
-The masks yielded a lower-back curve angle for {data.LL.count()} of {total} usable scans. The automatic checks retained {len(angles)} and excluded {len(flagged)}. Border contact alone accounted for {only_border} exclusions.
+The masks yielded a lower-back curve angle for {data.LL.count()} of {total} usable scans. The automatic checks retained {len(angles)} and excluded {len(flagged)}. Checking the fitted edges instead of the entire bones increased the retained count from {old_kept} to {len(angles)}.
 
 ## How the angle was measured
 
@@ -232,7 +297,7 @@ The fit uses the central {checks["retained_fraction"]:.0%} of each edge in milli
 
 ## Automatic exclusions
 
-Any flag excludes a volume. Counts can overlap. A failed chain on either neighbouring slice prevents confirmation of the central measurement. Fit error, angle range and border contact refer to the selected measurement slice only.
+Any flag excludes a volume. Counts can overlap. A failed chain on either neighbouring slice prevents confirmation of the central measurement. Fit error, angle range and distance from the image edge refer to the selected measurement slice only.
 
 | Flag | Rule | Volumes |
 |---|---|---:|
@@ -241,9 +306,11 @@ Any flag excludes a volume. Counts can overlap. A failed chain on either neighbo
 | high_residual | Either root mean square fit error exceeds {cfg["max_rms_mm"]} mm | {counts["high_residual"]} |
 | slice_unstable | Either adjacent angle differs by more than {cfg["max_delta_deg"]:.1f}° | {counts["slice_unstable"]} |
 | out_of_range | LL outside {cfg["min_ll_deg"]:.1f}° to {cfg["max_ll_deg"]:.1f}° | {counts["out_of_range"]} |
-| truncated_at_border | Any part of L1 or S1 touches any image edge | {counts["truncated_at_border"]} |
+| truncated_at_border | Any pixel used in the final L1 or S1 fit lies within {cfg["border_margin_px"]} pixels of any image edge, inclusive | {counts["truncated_at_border"]} |
 
-The border check uses the entire bone because a cut-off bone can produce a straight line along the image edge. L1 touched the border in {l1_edge.sum()} scans and S1 in {s1_edge.sum()}. In {boxes["inferior_s1"]} scans the S1 component reached the bottom edge. This rule can exclude scans even when the upper endplate is visible. The other checks alone would have retained {len(angles) + only_border} scans.
+The border check measures the shortest distance from the points remaining after trimming to the outermost row or column. A cut-off bone can make the image frame look like a straight endplate. The scans flagged by this check were {affected}. The border flag alone excluded {only_border} of them.
+
+The sacrum reached the bottom edge in {boxes["inferior_s1"]} scans. Contact elsewhere on a bone can leave the fitted edge fully visible. Of the retained scans, {(bone_contact & data.included).sum()} had such contact and would have been excluded by the previous whole-bone rule.
 
 Of {assigned.sum()} scans with an S1 assignment, {changed.sum()} selected a different bone from the lowest retained bone on the same slice. This includes {changed[data.included].sum()} retained scans. There was no anchor to compare in {(~assigned).sum()} scans. The upper-edge fallback was used in {data.l1_fallback.eq(True).sum()} central slices.
 

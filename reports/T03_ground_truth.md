@@ -1,6 +1,6 @@
 # Automatic reference angles
 
-The masks yielded a lower-back curve angle for 151 of 160 usable scans. The automatic checks retained 56 and excluded 104. Border contact alone accounted for 62 exclusions.
+The masks yielded a lower-back curve angle for 151 of 160 usable scans. The automatic checks retained 117 and excluded 43. Checking the fitted edges instead of the entire bones increased the retained count from 56 to 117.
 
 ## How the angle was measured
 
@@ -16,7 +16,7 @@ The fit uses the central 80% of each edge in millimetres and minimises perpendic
 
 ## Automatic exclusions
 
-Any flag excludes a volume. Counts can overlap. A failed chain on either neighbouring slice prevents confirmation of the central measurement. Fit error, angle range and border contact refer to the selected measurement slice only.
+Any flag excludes a volume. Counts can overlap. A failed chain on either neighbouring slice prevents confirmation of the central measurement. Fit error, angle range and distance from the image edge refer to the selected measurement slice only.
 
 | Flag | Rule | Volumes |
 |---|---|---:|
@@ -25,15 +25,17 @@ Any flag excludes a volume. Counts can overlap. A failed chain on either neighbo
 | high_residual | Either root mean square fit error exceeds 1.5 mm | 1 |
 | slice_unstable | Either adjacent angle differs by more than 5.0° | 27 |
 | out_of_range | LL outside 0.0° to 90.0° | 1 |
-| truncated_at_border | Any part of L1 or S1 touches any image edge | 71 |
+| truncated_at_border | Any pixel used in the final L1 or S1 fit lies within 2 pixels of any image edge, inclusive | 2 |
 
-The border check uses the entire bone because a cut-off bone can produce a straight line along the image edge. L1 touched the border in 2 scans and S1 in 69. In 69 scans the S1 component reached the bottom edge. This rule can exclude scans even when the upper endplate is visible. The other checks alone would have retained 118 scans.
+The border check measures the shortest distance from the points remaining after trimming to the outermost row or column. A cut-off bone can make the image frame look like a straight endplate. The scans flagged by this check were P053, P173. The border flag alone excluded 1 of them.
 
-Of 155 scans with an S1 assignment, 68 selected a different bone from the lowest retained bone on the same slice. This includes 44 retained scans. There was no anchor to compare in 5 scans. The upper-edge fallback was used in 3 central slices.
+The sacrum reached the bottom edge in 69 scans. Contact elsewhere on a bone can leave the fitted edge fully visible. Of the retained scans, 61 had such contact and would have been excluded by the previous whole-bone rule.
+
+Of 155 scans with an S1 assignment, 68 selected a different bone from the lowest retained bone on the same slice. This includes 47 retained scans. There was no anchor to compare in 5 scans. The upper-edge fallback was used in 3 central slices.
 
 ## Included angles under the specified rules
 
-Median LL was 48.4° with an interquartile range of 42.4° to 54.0°. The full range was 12.9° to 72.9°. The median absolute difference from a neighbour was 1.7° across all measurable pairs and 1.8° after exclusions. Each available neighbour contributes separately.
+Median LL was 46.0° with an interquartile range of 41.0° to 51.8°. The full range was 8.8° to 72.9°. The median absolute difference from a neighbour was 1.7° across all measurable pairs and 1.6° after exclusions. Each available neighbour contributes separately.
 
 ![Distribution of included reference angles](final/figures/T03_distribution.png)
 
@@ -44,16 +46,17 @@ Regenerate from the saved CSV and JSON with `uv run python -m lordosis.labels_re
 | Check | Result | Evidence |
 |---|---|---|
 | Aligned sagittal PIR pairs with spacing in mm | PASS | 160/160 |
-| Saved thresholds match the configuration | PASS | 7 settings |
+| Saved thresholds match the configuration | PASS | 8 settings |
 | Exactly one row per usable alias | PASS | 160 rows for 160 usable volumes |
 | Readable QC PNGs for usable aliases | PASS | 160/160 |
 | Gallery covers the same aliases, flagged first | PASS | 160 thumbnails |
 | Exclusion reasons recomputed from saved measurements | PASS | 160/160 rows agree across 6 rules |
 | Inclusion agrees with absence of flags | PASS | 160/160 |
-| Finite included angles | PASS | 56/56 |
-| Both neighbours measured for included volumes | PASS | 112/112 pairs, median absolute change 1.8° |
+| Finite included angles | PASS | 117/117 |
+| Both neighbours measured for included volumes | PASS | 234/234 pairs, median absolute change 1.6° |
 | Neighbour agreement across all measurable pairs | PASS | 296/320 pairs, median absolute change 1.7° |
-| Pytest including the original geometry tests | PASS | 33 passed, including 9 geometry tests |
-| Independent mask bounding boxes agree with border checks | PASS | 306 assigned bones, 0 disagreements |
-| Border flag agrees with L1 or S1 contact on the measurement slice | PASS | 160/160 flags correct, both levels checked in 56/56 retained, 0 retained with contact |
+| Pytest including the original geometry tests | PASS | 41 passed, including 9 geometry tests |
+| Independent bounding boxes confirm whole-bone contact for comparison | PASS | 306 assigned bones, 0 disagreements |
+| Fit margins reconstructed from separately labelled masks | PASS | 302 fits, 0 disagreements |
+| Border flag agrees with L1 and S1 fit margins on the measurement slice | PASS | 160/160 flags correct, both levels checked in 117/117 retained, 0 retained within the border margin |
 | L1 fits entirely on the top image edge excluded | PASS | 0 retained of 2 such fits |

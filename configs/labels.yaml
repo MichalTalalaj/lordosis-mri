@@ -5,3 +5,4 @@ max_rms_mm: 1.5
 max_delta_deg: 5
 min_ll_deg: 0
 max_ll_deg: 90
+border_margin_px: 2
