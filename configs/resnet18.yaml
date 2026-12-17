@@ -1,0 +1,12 @@
+model: resnet18
+seed: 42
+size: 448
+augment: light
+batch_size: 16
+num_workers: 0
+backbone_lr: 0.0001
+head_lr: 0.001
+weight_decay: 0.0001
+epochs: 60
+patience: 12
+amp: true

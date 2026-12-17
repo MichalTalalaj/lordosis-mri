@@ -162,6 +162,9 @@ Status: todo
 3. OOF MAE vs the mean baseline.
 **Report:** `reports/T08_resnet_cv.md` with the CV table (per fold + mean ± SD), the fold boxplot, training curves, OOF Bland–Altman.
 **Notes:**
+- Pending full run. Implemented ResNet training and resumable CV. One invocation runs original and patient-permuted labels under `runs/resnet18/{original,shuffled}/`. Each uses its own training-fold means and population SDs. The leakage alarm triggers if the paired group bootstrap interval for shuffled MAE minus its training-mean MAE lies entirely below zero. Review the actual difference in the follow-up session.
+- Used cmd.exe with T03 cache settings because PowerShell registry access failed. Ran `uv run python -m lordosis.cv --config configs/resnet18.yaml --smoke --restart` twice, reducing the initial AMP scale after a skipped update. Both conditions then completed 2 updates on 16 training and 5 validation images each. Verified restored MAEs, disjoint aliases and scaling from saved CSV/JSON. Repeated without `--restart` to verify skipping completed folds.
+- Ran `uv run ruff format .`, `uv run ruff check --fix .`, `uv run pytest -q -o junit_family=legacy --junitxml=runs/t08_tests.xml` (62 passed) and `git status --short -uall`. Full command `uv run python -m lordosis.cv --config configs/resnet18.yaml`. Estimated 11 minutes from startup plus warm smoke epoch time scaled to 5 batches and 600 maximum epochs across both conditions. Early stopping can shorten this. Full checks and report pending.
  
 ---
  
