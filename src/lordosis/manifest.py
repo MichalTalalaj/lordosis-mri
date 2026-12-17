@@ -78,7 +78,10 @@ def clean(field: str, value: str) -> str | int | float | None:
     if field == "sex":
         return value if value in ("M", "F", "O") else None
     if field == "field_strength_T":
-        strength = float(value)
+        try:
+            strength = float(value)
+        except ValueError:
+            return None
         return strength if 0 < strength < 100 else None
     if field == "study_year":
         return (
@@ -209,6 +212,8 @@ def verify(rows: list[dict], audit: dict, stable: bool) -> list[tuple[str, bool,
             "Duplicate and group",
             a["subject_group"] == b["subject_group"]
             and b["duplicate_of"] == a["alias"]
+            and a["image_hash"] == b["image_hash"] != ""
+            and b["usable"] == "False"
             and a["usable"] == "True",
             f"{b['alias']} → {b['duplicate_of']}, group {b['subject_group']}",
         ),

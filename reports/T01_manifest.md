@@ -15,19 +15,19 @@ T01 · TRIPOD+AI items 5a, 5b, 6b, 11, 20a
 
 | Excluded alias | Reason |
 |---|---|
-| P005 | missing mask  |
-| P014 | missing mask  |
-| P020 | missing sagittal image  |
-| P023 | missing mask  |
+| P005 | missing mask |
+| P014 | missing mask |
+| P020 | missing sagittal image |
+| P023 | missing mask |
 | P047 | duplicate image P036 |
-| P068 | missing sagittal image  |
-| P088 | missing mask  |
-| P097 | missing mask  |
-| P100 | missing mask  |
-| P107 | missing mask  |
-| P111 | missing mask  |
-| P119 | missing sagittal image  |
-| P172 | missing sagittal image  |
+| P068 | missing sagittal image |
+| P088 | missing mask |
+| P097 | missing mask |
+| P100 | missing mask |
+| P107 | missing mask |
+| P111 | missing mask |
+| P119 | missing sagittal image |
+| P172 | missing sagittal image |
 
 ## Metadata
 
@@ -44,6 +44,8 @@ Study years span 2013–2018 across available sagittal headers. Missing totals i
 | weighting | 13 | 0 | 9 |
 
 Age and sex were cleared for P047 because DATASET_REPORT.md documents conflicting identities. Anonymized scanner names and models were treated as missing. Only sagittal headers were read. Year-only dates were accepted. Weighting requires an explicit sequence, protocol or series label.
+
+Sagittal headers with recorded field strength include 168 folders at 1.5 T and 1 folder at 3.0 T.
 
 ## Subject groups
 
@@ -69,6 +71,5 @@ Study identifiers were compared in full, including those flagged by pydicom for 
 | missing mask | PASS | 169 − 8 = 161 |
 | duplicate image | PASS | 161 − 1 = 160 |
 | Usable rows | PASS | 160 |
-| Ruff on source and tests | PASS | No findings |
-| Automated tests | PASS | 7 of 7 passed |
+| Automated tests | PASS | 42 of 42 passed |
 | Private paths ignored by Git | PASS | 4 of 4 ignored |

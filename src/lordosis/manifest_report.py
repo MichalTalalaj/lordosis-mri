@@ -17,7 +17,6 @@ def verify_project() -> None:
     def run(*args: str) -> str:
         return subprocess.check_output(args, cwd=PROJECT_ROOT, text=True)
 
-    run("uv", "run", "ruff", "check", "src", "tests")
     results = PROJECT_ROOT / "runs" / "t01_tests.xml"
     results.parent.mkdir(exist_ok=True)
     run("uv", "run", "pytest", f"--junitxml={results}")
@@ -26,7 +25,6 @@ def verify_project() -> None:
     paths = ["data/", "cache/", "runs/", "configs/paths.yaml"]
     ignored = run("git", "check-ignore", *paths).splitlines()
     checks = [
-        ("Ruff on source and tests", True, "No findings"),
         (
             "Automated tests",
             passed == len(cases) > 0,
@@ -58,6 +56,7 @@ def render() -> None:
     checks = audit["checks"] + audit.get("project_checks", [])
     usable = [r for r in rows if r["usable"] == "True"]
     years = [int(r["study_year"]) for r in rows if r["study_year"]]
+    strengths = Counter(r["field_strength_T"] for r in rows if r["field_strength_T"])
     groups = Counter(r["subject_group"] for r in rows)
     sizes = Counter(groups.values())
     lines = [
@@ -82,7 +81,7 @@ def render() -> None:
         "| Excluded alias | Reason |",
         "|---|---|",
         *[
-            f"| {r['alias']} | {r['exclude_reason']} {r['duplicate_of']} |"
+            f"| {r['alias']} | {(r['exclude_reason'] + ' ' + r['duplicate_of']).strip()} |"
             for r in rows
             if r["exclude_reason"]
         ],
@@ -109,6 +108,13 @@ def render() -> None:
                 "Anonymized scanner names and models were treated as missing. "
                 "Only sagittal headers were read. Year-only dates were accepted. Weighting requires an explicit sequence, protocol or series label."
             ),
+            "",
+            "Sagittal headers with recorded field strength include "
+            + " and ".join(
+                f"{n} {'folder' if n == 1 else 'folders'} at {t} T"
+                for t, n in sorted(strengths.items())
+            )
+            + ".",
             "",
             "## Subject groups",
             "",

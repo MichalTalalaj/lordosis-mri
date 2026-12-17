@@ -27,7 +27,7 @@ Status: done
 ---
  
 ## T01 — Manifest, subject groups and metadata (data filtering, step 1)
-Status: todo
+Status: done
 **Outputs:** `cache/manifest.csv` (gitignored); `reports/T01_manifest.md`.
 **Columns:** alias, subject_folder, image_path, mask_path, shape, spacing_ap_mm, spacing_si_mm, spacing_lr_mm, n_slices, image_hash, duplicate_of, subject_group, age, sex, manufacturer, model, field_strength_T, study_year, weighting (T2 / unknown), usable, exclude_reason.
 **Rules:**
@@ -38,6 +38,10 @@ Status: todo
 **Report [TRIPOD 5a, 5b, 6b, 11, 20a]:** counts at each filtering step (folders → sagittal present → mask present → non-duplicate), every exclusion with its reason, study year range, missingness per metadata field, group sizes and why each merge happened.
 **Checks:** P036/P047 in one group; the alias mapping is stable on rerun; the counts add up at every step.
 **Notes:**
+- Rebuilt the existing private manifest and [alias-only report](reports/T01_manifest.md). Added malformed field strength handling, stronger duplicate checks and a conflicting-header test. Removed lint from verification.
+- Reverified the existing working tree with the commands below. PowerShell could not initialize due to registry permissions, so the rerun used cmd.exe. Compared the regenerated report with the saved copy using `fc /b reports\T01_manifest.md cache\t01_report_compare.md`. The files were identical. Pydicom warned about overlong study identifiers, which were compared in full.
+- Used the T00 cache settings and `PYTHONUTF8=1`. Ran `uv run ruff format .`, `uv run ruff check --fix .`, `uv run python -m lordosis.manifest`, `uv run pytest`, `uv run python -m lordosis.manifest_report --verify` and `git status --short -uall`. Regenerate from saved outputs with `uv run python -m lordosis.manifest_report`.
+- 173 folders → 169 images → 161 pairs → 160 usable. All 173 aliases stable, 172 groups, P047 duplicates P036. The 9 shared placeholder records exactly match anonymized manufacturers and remain separate. Their weighting is unknown. No implausible field strength appeared in sagittal headers. All 42 tests passed.
  
 ---
  

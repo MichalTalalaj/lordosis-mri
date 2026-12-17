@@ -1,18 +1,42 @@
 """Synthetic checks for sagittal inventory rules."""
 
+from collections import Counter, defaultdict
 from pathlib import Path
 
 import nibabel as nib
 import numpy as np
+import pydicom
+import pytest
 
-from lordosis.manifest import clean, geometry, group
+from lordosis.manifest import clean, geometry, group, metadata
 
 
 def test_metadata() -> None:
     assert clean("study_year", "2016") == clean("study_year", "20160101") == 2016
     assert clean("age", "031Y") == 31
     assert clean("field_strength_T", "10000") is None
+    assert clean("field_strength_T", "unknown") is None
     assert clean("manufacturer", "Anonymized") is None
+
+
+def test_conflicting_headers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    headers = {
+        "a": {"PatientAge": "031Y", "PatientSex": "M"},
+        "b": {"PatientAge": "032Y", "PatientSex": "F"},
+    }
+    for name in headers:
+        (tmp_path / name).touch()
+
+    def read(path: Path, *, stop_before_pixels: bool, specific_tags: list[str]) -> dict:
+        assert stop_before_pixels
+        assert set(headers[path.name]).issubset(specific_tags)
+        return headers[path.name]
+
+    monkeypatch.setattr(pydicom, "dcmread", read)
+    removed = Counter()
+    result = metadata(tmp_path, "P001", removed, defaultdict(lambda: defaultdict(set)))
+    assert result["age"] is None and result["sex"] is None
+    assert removed == {"age": 1, "sex": 1}
 
 
 def test_transitive_grouping() -> None:
