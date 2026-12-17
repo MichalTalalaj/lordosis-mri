@@ -13,6 +13,7 @@ from lordosis.labels import (
     components,
     make_row,
     measure,
+    measure_volume,
     select_slice,
 )
 from lordosis.plotting import contact_sheet, schematic_mask
@@ -81,6 +82,55 @@ def test_broken_chain_or_absent_contact() -> None:
     mask = stack()
     mask[:, 134] = 0
     assert measure(mask, (1, 1), CFG).failure == "chain_broken"
+
+
+def test_fallback_restarts_neighbour_checks_at_first_complete_slice() -> None:
+    volume = np.repeat(stack()[:, :, None], 11, axis=2)
+    volume[:8, :, 5] = 3
+    volume[:7, :, 4] = volume[:7, :, 8] = 3
+    volume[:9, :, 1] = 3  # Outside the search window.
+    volume[:, 55:60, 5] = 0
+    row, result = measure_volume("P001", volume, (1, 1), CFG)
+    assert row["initial_slice_idx"] == 5 and row["slice_idx"] == 4
+    assert result.ll == row["LL_prev"] == 0
+    assert row["failure_next"] == row["flags"] == "chain_broken"
+    assert not row["included"]  # Do not keep searching for an unflagged slice.
+    volume[:, 55:60, 4] = 0
+    row, _ = measure_volume("P001", volume, (1, 1), CFG)
+    assert row["slice_idx"] == 8 and row["included"]
+    volume[:, 55:60, 2:9] = 0
+    row, _ = measure_volume("P001", volume, (1, 1), CFG)
+    assert row["slice_idx"] == 5 and row["flags"] == "chain_broken"
+
+
+def test_fallback_does_not_bypass_slice_instability() -> None:
+    volume = np.repeat(stack()[:, :, None], 9, axis=2)
+    volume[:8, :, 4] = 3
+    volume[:, 55:60, 4] = 0
+    volume[:7, :, 6] = 3
+    for x in range(20, 60):
+        volume[x, 135 : 135 + (59 - x) // 5, 7] = 2
+    row, _ = measure_volume("P001", volume, (1, 1), CFG)
+    assert row["slice_idx"] == 6 and row["LL_next"] > CFG["max_delta_deg"]
+    assert row["flags"] == "slice_unstable" and not row["included"]
+
+
+@pytest.mark.parametrize("height,expected", [(30, ""), (31, "merged_bone")])
+def test_height_relative_to_other_lumbar_bones(height: int, expected: str) -> None:
+    mask = stack()
+    mask[60, 60] = 1
+    mask[61, 60 : 60 + height] = 1
+    result = measure(mask, (0.5, 0.9), CFG)
+    row = make_row("P001", 2, result, result, result, CFG)
+    assert row["flags"] == expected
+
+
+def test_internal_disc_alone_excludes_without_slice_switch() -> None:
+    volume = np.repeat(stack()[:, :, None], 7, axis=2)
+    volume[25:35, 40:45, 3] = 2
+    row, _ = measure_volume("P001", volume, (0.5, 0.9), CFG)
+    assert row["slice_idx"] == 3 and not row["included"]
+    assert row["flags"] == "merged_bone" and row["internal_disc_levels"] == "L2"
 
 
 @pytest.mark.parametrize(

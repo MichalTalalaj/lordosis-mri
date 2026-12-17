@@ -64,7 +64,7 @@ Status: done
 ---
  
 ## T03 — Ground truth from mask geometry (data filtering, step 2)
-Status: todo
+Status: done
 **Goal:** one reference LL per usable volume, computed automatically from the masks, with automatic exclusion of volumes where the geometry is unreliable. **No manual annotation.**
 **Outputs:** `cache/labels_auto.csv`; `cache/qc/<alias>.png` + `cache/qc/index.html` (contact sheet, flagged first); `reports/T03_ground_truth.md`.
 **Algorithm:**
@@ -77,6 +77,10 @@ Status: todo
 **Report [TRIPOD 7, 8a, 11, 20a]:** a plain-language description of how the angle is measured (with one schematic figure using a synthetic mask, no patient data, saved via `plotting.py`); counts excluded per flag; LL distribution (histogram) of included volumes; how many volumes changed level compared with the old "lowest bone = S1" rule; stated limitation: reference = mask-derived geometry, not a radiologist's measurement.
 **Checks:** every usable volume has a row and a PNG; included LL values are all finite; the T02 tests still pass; neighbouring-slice agreement is summarised (median |Δ|).
 **Notes:**
+- Continued the existing T03 implementation. Added ranked fallback for incomplete chains, both merged-bone criteria, synthetic tests and mask audits. Regenerated the private CSV and QC gallery, [report](reports/T03_ground_truth.md), schematic and histogram. Removed PDF creation timestamps for reproducible figures.
+- Measured 152 of 160 usable scans, retained 115 with median LL 46.0°, excluded 45. The fallback found a chain for P096 but both neighbours failed, fit error was high and LL was out of range. The merged-bone flag caught P003, P053, P072, P092, P093. This removed P003, P072 from the previous 117 retained scans. Compared with `cache/t03_before_fallback.csv`, all 159 unchanged slices had identical measurements.
+- All 47 tests passed including 9 geometry tests. Slice selection agreed for all 160 scans and the mask audit reproduced all 304 fit margins. SHA-256 hashes of the report, catalogue and figures matched after regeneration.
+- Used cmd.exe after PowerShell registry access failed, with `UV_CACHE_DIR=.uv-cache`, `TMPDIR=%CD%\cache`, `MPLCONFIGDIR=%CD%\cache\mpl` and `PYTHONUTF8=1`. Ran `uv run pytest tests/test_labels.py -q --tb=short`, `uv run python -m lordosis.labels`, `uv run ruff format .`, `uv run ruff check --fix .`, `uv run pytest`, `uv run python -m lordosis.labels_report --verify`, `uv run python -m lordosis.labels_report`, `fc /b runs\t03_before.txt runs\t03_after.txt`, `git diff --check` and `git status --short -uall`.
  
 ---
  

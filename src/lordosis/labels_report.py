@@ -15,23 +15,43 @@ from skimage.measure import label, regionprops
 
 from lordosis.config import PROJECT_ROOT
 from lordosis.geometry import boundary_pixels, trim_endplate
-from lordosis.labels import AUDIT, CONFIG, CSV, FLAGS, LABELS, QC, SQUARE
+from lordosis.labels import AUDIT, CONFIG, CSV, FLAGS, LABELS, QC, SQUARE, measure
 from lordosis.plotting import ground_truth_figures
 
 REPORT = PROJECT_ROOT / "reports/T03_ground_truth.md"
 RESULTS = PROJECT_ROOT / "runs/t03_checks.json"
 
 
-def audit_borders(manifest: pd.DataFrame) -> dict:
-    """Reconstruct fit margins from separately labelled bones and discs."""
+def audit_masks(manifest: pd.DataFrame) -> dict:
+    """Recheck the slice search and reconstruct lumbar and fit extents."""
     cfg = json.loads(AUDIT.read_text(encoding="utf-8"))["config"]
     rows = pd.read_csv(LABELS).merge(manifest[["alias", "mask_path"]], on="alias")
     checked = mismatches = inferior_s1 = 0
     fits = wrong_margin = 0
-    for row in rows.dropna(subset=["bones_below_s1"]).itertuples():
+    choices = lumbar = wrong_lumbar = 0
+    for row in rows.itertuples():
         image = nib.load(row.mask_path)
-        mask = np.asarray(image.dataobj[:, :, row.slice_idx])
+        volume = np.asarray(image.dataobj)
         spacing = np.asarray(image.header.get_zooms()[:2], dtype=float)
+        center = (volume.shape[2] - 1) / 2
+        indices = [
+            i
+            for i in range(volume.shape[2])
+            if abs(i - center) <= cfg["central_radius"]
+        ]
+        area = {i: np.count_nonzero(volume[:, :, i] == 3) for i in indices}
+        if not any(area.values()):
+            area = {i: np.count_nonzero(volume[:, :, i]) for i in indices}
+        indices.sort(key=lambda i: (-area[i], abs(i - center), i))
+        chosen = indices[0]
+        for i in indices:
+            if "L1" in measure(volume[:, :, i], tuple(spacing), cfg).levels:
+                chosen = i
+                break
+        choices += int(indices[0] == row.initial_slice_idx and chosen == row.slice_idx)
+        if pd.isna(row.bones_below_s1):
+            continue
+        mask = volume[:, :, row.slice_idx]
         pixel_area = spacing.prod()
         bone_map = label(mask == 1, connectivity=2)
         disc_map = label(mask == 2, connectivity=2)
@@ -49,6 +69,26 @@ def audit_borders(manifest: pd.DataFrame) -> dict:
             key=lambda p: p.centroid[1],
         )
         anchor = len(bones) - 1 - int(row.bones_below_s1)
+        if pd.notna(row.L1_at_border):
+            lumbar += 1
+            bodies = bones[anchor - 5 : anchor]
+            heights = sorted(p.image.shape[1] * spacing[1] for p in bodies)
+            ratio = heights[-1] / np.median(heights[:-1])
+            # Independently check for fully enclosed disc spans using bounding boxes.
+            levels = [
+                f"L{i}"
+                for i, p in enumerate(bodies, 1)
+                if any(p.bbox[1] < d.bbox[1] and d.bbox[3] < p.bbox[3] for d in discs)
+            ]
+            saved_levels = (
+                []
+                if pd.isna(row.internal_disc_levels)
+                else row.internal_disc_levels.split(",")
+            )
+            wrong_lumbar += int(
+                not np.isclose(ratio, row.max_height_ratio)
+                or levels != sorted(saved_levels)
+            )
         for index, saved, margin in (
             (anchor, row.S1_at_border, row.S1_fit_margin_px),
             (anchor - 5, row.L1_at_border, row.L1_fit_margin_px),
@@ -95,6 +135,9 @@ def audit_borders(manifest: pd.DataFrame) -> dict:
             distance = min(x.min(), y.min(), width - 1 - x.max(), height - 1 - y.max())
             wrong_margin += int(round(distance) != margin)
     return {
+        "choices": choices,
+        "lumbar": lumbar,
+        "wrong_lumbar": wrong_lumbar,
         "checked": checked,
         "mismatches": mismatches,
         "inferior_s1": inferior_s1,
@@ -129,7 +172,7 @@ def verify() -> None:
     reference = np.column_stack((np.arange(101), np.zeros(101)))
     results = {
         "aliases": aliases,
-        "border_audit": audit_borders(manifest),
+        "mask_audit": audit_masks(manifest),
         "valid_png": valid,
         "gallery": re.findall(r'<img [^>]*src="(P\d+)\.png"', page),
         "tests": len(tests),
@@ -176,11 +219,19 @@ def render() -> None:
     border_matches = (border_flag == near_edge).sum()
     edge_kept = (near_edge & data.included).sum()
     only_border = data["flags"].eq("truncated_at_border").sum()
-    boxes = checks["border_audit"]
+    boxes = checks["mask_audit"]
     complete = margins.loc[included.index].notna().all(axis=1).sum()
-    old_kept = (
-        (data.included | data["flags"].eq("truncated_at_border")) & ~bone_contact
-    ).sum()
+    switched = data.initial_slice_idx != data.slice_idx
+    alternatives = (
+        ", ".join(
+            f"{r.alias} (slice {r.initial_slice_idx} to {r.slice_idx}, {r.flags if not r.included else 'included'})"
+            for r in data[switched].itertuples()
+        ).replace("|", ", ")
+        or "none"
+    )
+    tall = data.max_height_ratio.gt(cfg["max_height_ratio"])
+    fragment = data.internal_disc_levels.notna()
+    merged = ", ".join(data.loc[tall | fragment, "alias"]) or "none"
     affected = ", ".join(data.loc[border_flag, "alias"]) or "none"
     frame = included.l1_frame_only.eq(True).sum()
     clipped = data.l1_frame_only.eq(True).sum()
@@ -197,6 +248,7 @@ def render() -> None:
         "slice_unstable": delta.max(axis=1) > cfg["max_delta_deg"],
         "out_of_range": (data.LL < cfg["min_ll_deg"]) | (data.LL > cfg["max_ll_deg"]),
         "truncated_at_border": near_edge,
+        "merged_bone": tall | fragment,
     }
     expected_flags = pd.DataFrame(rules).apply(
         lambda row: "|".join(row.index[row]), axis=1
@@ -219,6 +271,20 @@ def render() -> None:
             f"{len(data)} rows for {total} usable volumes",
         ),
         ("Readable QC PNGs for usable aliases", png == expected, f"{len(png)}/{total}"),
+        (
+            "Slice ranking and first complete chain, keeping original if none",
+            boxes["choices"] == total,
+            f"{boxes['choices']}/{total} choices reproduced",
+        ),
+        (
+            "Lumbar heights and internal disc levels from independent component bounds",
+            boxes["lumbar"]
+            == data.max_height_ratio.count()
+            == data.L1_at_border.count()
+            > 0
+            and boxes["wrong_lumbar"] == 0,
+            f"{boxes['lumbar']} complete chains, {boxes['wrong_lumbar']} disagreements",
+        ),
         (
             "Gallery covers the same aliases, flagged first",
             gallery == order and len(order) == total,
@@ -281,7 +347,7 @@ def render() -> None:
     ]
     text = f"""# Automatic reference angles
 
-The masks yielded a lower-back curve angle for {data.LL.count()} of {total} usable scans. The automatic checks retained {len(angles)} and excluded {len(flagged)}. Checking the fitted edges instead of the entire bones increased the retained count from {old_kept} to {len(angles)}.
+The masks yielded a lower-back curve angle for {data.LL.count()} of {total} usable scans. The automatic checks retained {len(angles)} and excluded {len(flagged)}. These angles come from the shapes in the masks and have no independent radiologist measurement for comparison.
 
 ## How the angle was measured
 
@@ -289,15 +355,17 @@ Within ±{cfg["central_radius"]} slices of the geometric centre, the algorithm s
 
 Bone and disc regions are separated using {checks["neighbours"]}-neighbour connectivity. Regions smaller than {cfg["min_area_mm2"]} mm² are discarded. The remaining regions are ordered by the height of their centres. A link requires a unique disc between consecutive bones that touches both, including diagonal contact.
 
-Starting from the bottom, the first link with a lower bone at least {cfg["sacrum_ratio"]} times the median bone area defines S1. The algorithm follows successive links up to L1. It fits the upper edge touching the disc above each target bone. If the upper disc cannot be identified at L1, the first bone pixel in each column supplies that edge.
+Starting from the bottom, the first link with a lower bone at least {cfg["sacrum_ratio"]} times the median bone area defines S1. The algorithm follows successive links up to L1. If this chain is incomplete, it tries the remaining slices in the same window in ranked order. It stops at the first complete chain and applies all checks there, including comparison with its immediate neighbours. If no chain is complete, the original slice stays in the gallery as excluded.
 
-The fit uses the central {checks["retained_fraction"]:.0%} of each edge in millimetres and minimises perpendicular distances. Tilt is positive when the front is lower. Lumbar lordosis (LL) equals S1 tilt minus L1 tilt. The reference is a mask-derived estimate. There is no independent radiologist measurement for comparison, and the masks do not verify level numbering.
+The algorithm fits the upper edge touching the disc above each target bone. If the upper disc cannot be identified at L1, the first bone pixel in each column supplies that edge.
+
+The fit uses the central {checks["retained_fraction"]:.0%} of each edge in millimetres and minimises perpendicular distances. Tilt is positive when the front is lower. Lumbar lordosis (LL) equals S1 tilt minus L1 tilt. The masks do not independently verify level numbering.
 
 ![Artificial example of the two endplate fits](final/figures/T03_schematic.png)
 
 ## Automatic exclusions
 
-Any flag excludes a volume. Counts can overlap. A failed chain on either neighbouring slice prevents confirmation of the central measurement. Fit error, angle range and distance from the image edge refer to the selected measurement slice only.
+Any flag excludes a volume. Counts can overlap. A failed chain on either neighbouring slice prevents confirmation of the selected measurement. Fit error, angle range, merged bones and distance from the image edge refer to the selected slice only.
 
 | Flag | Rule | Volumes |
 |---|---|---:|
@@ -307,12 +375,17 @@ Any flag excludes a volume. Counts can overlap. A failed chain on either neighbo
 | slice_unstable | Either adjacent angle differs by more than {cfg["max_delta_deg"]:.1f}° | {counts["slice_unstable"]} |
 | out_of_range | LL outside {cfg["min_ll_deg"]:.1f}° to {cfg["max_ll_deg"]:.1f}° | {counts["out_of_range"]} |
 | truncated_at_border | Any pixel used in the final L1 or S1 fit lies within {cfg["border_margin_px"]} pixels of any image edge, inclusive | {counts["truncated_at_border"]} |
+| merged_bone | Any L1–L5 height exceeds {cfg["max_height_ratio"]} times the median of the others, or an internal disc fragment is present | {counts["merged_bone"]} |
+
+Of {(switched | data.L1_at_border.isna()).sum()} scans missing a complete chain on the preferred slice, {switched.sum()} had a complete chain elsewhere in the search window and {(switched & data.included).sum()} passed all checks. The list of slice changes includes {alternatives}.
+
+A merged bone can shift the level count. The check compares superior-to-inferior heights in millimetres and looks for a retained disc component outside the chain whose entire vertical span lies strictly inside a lumbar bone’s span. The flag caught {merged}. Height alone accounted for {(tall & ~fragment).sum()}, a fragment alone for {(fragment & ~tall).sum()} and both for {(tall & fragment).sum()}.
 
 The border check measures the shortest distance from the points remaining after trimming to the outermost row or column. A cut-off bone can make the image frame look like a straight endplate. The scans flagged by this check were {affected}. The border flag alone excluded {only_border} of them.
 
 The sacrum reached the bottom edge in {boxes["inferior_s1"]} scans. Contact elsewhere on a bone can leave the fitted edge fully visible. Of the retained scans, {(bone_contact & data.included).sum()} had such contact and would have been excluded by the previous whole-bone rule.
 
-Of {assigned.sum()} scans with an S1 assignment, {changed.sum()} selected a different bone from the lowest retained bone on the same slice. This includes {changed[data.included].sum()} retained scans. There was no anchor to compare in {(~assigned).sum()} scans. The upper-edge fallback was used in {data.l1_fallback.eq(True).sum()} central slices.
+Of {assigned.sum()} scans with an S1 assignment, {changed.sum()} selected a different bone from the lowest retained bone on the same slice. This includes {changed[data.included].sum()} retained scans. There was no anchor to compare in {(~assigned).sum()} scans. The upper-edge fallback was used in {data.l1_fallback.eq(True).sum()} selected slices.
 
 ## Included angles under the specified rules
 

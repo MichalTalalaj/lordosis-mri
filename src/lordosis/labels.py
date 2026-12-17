@@ -34,11 +34,12 @@ FLAGS = (
     "slice_unstable",
     "out_of_range",
     "truncated_at_border",
+    "merged_bone",
 )
 SQUARE = np.ones((3, 3), bool)
 
 
-def select_slice(mask: np.ndarray, radius: int) -> int:
+def ranked_slices(mask: np.ndarray, radius: int) -> list[int]:
     """Prefer canal area, then proximity to the geometric middle, then lower index."""
     center = (mask.shape[2] - 1) / 2
     indices = sorted(
@@ -49,7 +50,12 @@ def select_slice(mask: np.ndarray, radius: int) -> int:
     area = np.count_nonzero(window == 3, axis=(0, 1))
     if not area.any():
         area = np.count_nonzero(window, axis=(0, 1))
-    return indices[np.argmax(area)]
+    return [indices[i] for i in np.argsort(-area, kind="stable")]
+
+
+def select_slice(mask: np.ndarray, radius: int) -> int:
+    """Return the preferred slice before checking the chain."""
+    return ranked_slices(mask, radius)[0]
 
 
 @dataclass
@@ -57,6 +63,11 @@ class Component:
     pixels: np.ndarray
     area: float
     center: np.ndarray
+
+    def si_extent(self, spacing: Spacing) -> tuple[float, float]:
+        """Return the SI bounds in mm, including the full last voxel."""
+        si = np.flatnonzero(self.pixels.any(axis=0))
+        return si[0] * spacing[1], (si[-1] + 1) * spacing[1]
 
     @property
     def at_border(self) -> bool:
@@ -109,7 +120,26 @@ class Measurement:
     lowest_ratio: float | None = None
     frame_only: bool | None = None
     l1_fallback: bool | None = None
+    max_height_ratio: float = np.nan
+    internal_disc_levels: str = ""
     ll: float = np.nan
+
+
+def check_lumbar_bones(
+    result: Measurement, fragments: list[Component], spacing: Spacing
+) -> None:
+    """Look for unusually tall bodies and disc remnants inside their SI span."""
+    spans = {name: result.levels[name].si_extent(spacing) for name in LEVELS[1:6]}
+    heights = np.array([end - start for start, end in spans.values()])
+    result.max_height_ratio = max(
+        height / np.median(np.delete(heights, i)) for i, height in enumerate(heights)
+    )
+    remnants = [d.si_extent(spacing) for d in fragments]
+    result.internal_disc_levels = ",".join(
+        name
+        for name, (start, end) in spans.items()
+        if any(start < a and b < end for a, b in remnants)
+    )
 
 
 def measure(mask: np.ndarray, spacing: Spacing, cfg: dict) -> Measurement:
@@ -154,6 +184,10 @@ def measure(mask: np.ndarray, spacing: Spacing, cfg: dict) -> Measurement:
         if len(candidates) == 1:
             top = candidates[0]
     result.l1_fallback = top is None
+    # A tilted or irregular bone can overlap a normal adjacent disc in SI.
+    chain_discs = [links[i] for i in range(l1 + 1, anchor + 1)] + [top]
+    fragments = [d for d in discs if all(d is not link for link in chain_discs)]
+    check_lumbar_bones(result, fragments, spacing)
     for level, disc in (("S1", links[anchor]), ("L1", top)):
         edge = boundary_pixels(
             result.levels[level].pixels,
@@ -201,9 +235,13 @@ def make_row(
         flags.add("slice_unstable")
     if main.ll < cfg["min_ll_deg"] or main.ll > cfg["max_ll_deg"]:
         flags.add("out_of_range")
+    if main.max_height_ratio > cfg["max_height_ratio"] or main.internal_disc_levels:
+        flags.add("merged_bone")
     row = {
         "alias": alias,
         "slice_idx": idx,
+        "max_height_ratio": main.max_height_ratio,
+        "internal_disc_levels": main.internal_disc_levels,
         "LL": main.ll,
         "included": not flags,
         "flags": "|".join(f for f in FLAGS if f in flags),
@@ -231,6 +269,31 @@ def make_row(
     return row
 
 
+def measure_volume(
+    alias: str, mask: np.ndarray, spacing: Spacing, cfg: dict
+) -> tuple[dict, Measurement]:
+    """Try ranked slices until the chain is complete, then check its neighbours."""
+    indices = ranked_slices(mask, cfg["central_radius"])
+    initial = indices[0]
+    idx = initial
+    main = measure(mask[:, :, idx], spacing, cfg)
+    if "L1" not in main.levels:
+        for candidate in indices[1:]:
+            other = measure(mask[:, :, candidate], spacing, cfg)
+            if "L1" in other.levels:
+                idx, main = candidate, other
+                break
+    prev, following = [
+        measure(mask[:, :, i], spacing, cfg)
+        if 0 <= i < mask.shape[2]
+        else Measurement(failure="chain_broken")
+        for i in (idx - 1, idx + 1)
+    ]
+    row = make_row(alias, idx, main, prev, following, cfg)
+    row["initial_slice_idx"] = initial
+    return row, main
+
+
 def process(alias: str, image_path: Path, mask_path: Path, cfg: dict) -> dict:
     """Load one aligned sagittal pair and render only the chosen MRI slice."""
     from lordosis.plotting import save_qc
@@ -245,14 +308,8 @@ def process(alias: str, image_path: Path, mask_path: Path, cfg: dict) -> dict:
         raise ValueError(f"{alias} requires aligned PIR images with millimetre spacing")
     spacing = tuple(map(float, labels.header.get_zooms()[:2]))
     mask = np.asarray(labels.dataobj)
-    idx = select_slice(mask, cfg["central_radius"])
-    main, prev, following = [
-        measure(mask[:, :, i], spacing, cfg)
-        if 0 <= i < mask.shape[2]
-        else Measurement(failure="chain_broken")
-        for i in (idx, idx - 1, idx + 1)
-    ]
-    row = make_row(alias, idx, main, prev, following, cfg)
+    row, main = measure_volume(alias, mask, spacing, cfg)
+    idx = row["slice_idx"]
     save_qc(
         QC / f"{alias}.png",
         image.dataobj[:, :, idx],

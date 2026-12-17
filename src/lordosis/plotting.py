@@ -141,7 +141,11 @@ def publish(fig: Figure, name: str, caption: str) -> None:
     """Export both slide formats and update the figure catalogue by filename."""
     FIGURES.mkdir(parents=True, exist_ok=True)
     for fmt in ("png", "pdf"):
-        fig.savefig(FIGURES / f"{name}.{fmt}", bbox_inches="tight", dpi=200)
+        # Avoid timestamp-only changes when regenerating identical figures.
+        metadata = {"CreationDate": None} if fmt == "pdf" else None
+        fig.savefig(
+            FIGURES / f"{name}.{fmt}", bbox_inches="tight", dpi=200, metadata=metadata
+        )
     index = FINAL / "FIGURES.md"
     lines = (
         index.read_text(encoding="utf-8").splitlines()

@@ -6,3 +6,4 @@ max_delta_deg: 5
 min_ll_deg: 0
 max_ll_deg: 90
 border_margin_px: 2
+max_height_ratio: 1.5
