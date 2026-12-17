@@ -15,6 +15,23 @@ The team presents the results on 15 Jan 2027. **The team cannot review code in d
 - If anything conflicts with the data or this file, a check fails, or a decision isn't covered: **stop and ask**. Don't guess and don't work around it.
 - Tasks marked **HUMAN** are done by the team. Only prepare what they ask for.
 - Prefer small, readable code. Don't add a dependency without saying why.
+- **You usually run unattended** (`codex exec` from `run_pipeline.ps1`). Nobody can answer questions mid-session. Where you would ask, stop with status `NEEDS_USER` instead. **Never edit `run_pipeline.ps1`.**
+- **Long runs are not yours to wait for.** For anything expected to take more than ~10 minutes (full CV training, Optuna studies, final evaluation): implement it, prove it works with a **smoke test** (`--smoke`: 1 fold, 2 epochs, 2 trials, a few images), commit, then stop with status `RUN_REQUIRED`, naming the module and arguments of the full run. The pipeline script runs it and starts a new session saying the run finished. In that session, check the outputs, write the report and mark the task done (or ask for another run).
+- Commit everything before you stop. The working tree must be clean.
+
+## Session end (mandatory)
+Your final message contains: (1) a 3-sentence summary, (2) the Verification table, (3) what the user needs to know.
+Then, as the last action, write `runs/codex_status.json`:
+```json
+{"task": "T08", "status": "DONE | RUN_REQUIRED | NEEDS_USER",
+ "verification": "PASS | FAIL",
+ "module": "cv", "args": ["--config", "configs/resnet18.yaml"],
+ "eta_minutes": 90,
+ "message": "one line for the user"}
+```
+- `DONE`: task complete, all checks PASS, committed, TASKS.md updated.
+- `RUN_REQUIRED`: `module` is the name after `lordosis.` (run as `uv run python -m lordosis.<module> <args>`). Args use forward slashes and no spaces or shell characters. One run per status. If several are needed, ask for them one after another.
+- `NEEDS_USER`: anything failed, any check FAILed, or a decision is needed. Explain in `message` and in the final message.
 
 ## Safety rails (mandatory)
 1. **Every task report ends with a `## Verification` section**: each automatic check that ran, what it checks, PASS/FAIL, and the numbers. A FAIL means stop and report, not continue.
