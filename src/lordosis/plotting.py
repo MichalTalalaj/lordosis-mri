@@ -228,3 +228,89 @@ def ground_truth_figures(angles: np.ndarray, cfg: dict) -> None:
             "T03_distribution",
             "Distribution of automatic angles after geometry checks. Use on the dataset slide.",
         )
+
+
+def split_figures(
+    flow: list[tuple[str, int, str]],
+    folds: dict[str, int],
+    dev: np.ndarray,
+    test: np.ndarray,
+) -> None:
+    """Draw sequential exclusions and compare angles on a common percentage scale."""
+    with mpl.rc_context(STYLE):
+        fig = Figure(figsize=(10, 9))
+        ax = fig.add_subplot()
+        ax.set(xlim=(0, 1), ylim=(-1.8, len(flow)))
+        ax.set_axis_off()
+
+        def box(x: float, y: float, label: str) -> None:
+            ax.text(
+                x,
+                y,
+                label,
+                ha="center",
+                va="center",
+                weight="bold",
+                color="white",
+                bbox={"boxstyle": "round,pad=0.5", "fc": "#124667", "ec": "none"},
+            )
+
+        for i, (label, n, reason) in enumerate(flow):
+            y = len(flow) - 1 - i
+            box(0.35, y, f"{label}  ·  {n}")
+            if i:
+                ax.annotate(
+                    "",
+                    (0.35, y + 0.22),
+                    (0.35, y + 0.78),
+                    arrowprops={"arrowstyle": "->"},
+                )
+                excluded = flow[i - 1][1] - n
+                ax.text(
+                    0.38,
+                    y + 0.5,
+                    fill(f"Excluded {excluded} · {reason}", 49),
+                    va="center",
+                    fontsize=11,
+                )
+        for x, label, n in [(0.24, "Development", len(dev)), (0.72, "Test", len(test))]:
+            ax.annotate("", (x, -0.85), (0.35, -0.2), arrowprops={"arrowstyle": "->"})
+            box(x, -1.08, f"{label}  ·  {n}")
+        ax.text(0.65, -0.35, "Grouped split · no exclusions", ha="center")
+        ax.text(
+            0.24,
+            -1.56,
+            "   ".join(f"Fold {k} · {v}" for k, v in folds.items()),
+            ha="center",
+            fontsize=10,
+        )
+        publish(
+            fig,
+            "T05_flow",
+            "Volumes retained at each stage. Geometry exclusions use the first recorded flag per volume.",
+        )
+
+        fig = Figure(figsize=(8, 4.6), layout="constrained")
+        ax = fig.subplots()
+        bins = np.histogram_bin_edges(np.concatenate([dev, test]), bins="auto")
+        for angles, label, color, style in [
+            (dev, "Development", "#0072B2", "stepfilled"),
+            (test, "Test", "#D55E00", "step"),
+        ]:
+            ax.hist(
+                angles,
+                bins=bins,
+                weights=np.full(len(angles), 100 / len(angles)),
+                color=color,
+                histtype=style,
+                alpha=0.65 if angles is dev else 1,
+                lw=2,
+                label=f"{label} (n = {len(angles)})",
+            )
+        ax.set(xlabel="Lumbar lordosis (degrees)", ylabel="Volumes within each set (%)")
+        ax.legend(frameon=False)
+        publish(
+            fig,
+            "T05_angles",
+            "Reference angles by split, with identical bins and percentages calculated separately for each set.",
+        )

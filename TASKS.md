@@ -97,7 +97,7 @@ Status: done
 ---
  
 ## T05 — Final dataset, train/test split and CV folds
-Status: todo
+Status: done
 **Outputs:** `cache/dataset_final.csv`; `splits/splits.csv` (alias, subject_group, split, fold); `reports/T05_splits.md`; `reports/final/tables/` characteristics tables.
 **Rules:**
 - Final set = T03 `included` minus T04 `exclude` verdicts.
@@ -108,6 +108,9 @@ Status: todo
 - Characteristics table, overall / development / test: n, age (median, IQR, missing), sex, scanner/manufacturer, field strength, study years, LL (mean, SD, range). Plus a comparison of LL distributions, development vs test (overlaid histogram).
 - Sample-size statement: no formal calculation; all available data used; `**[TEAM TO FILL: any justification required by the course]**`.
 **Notes:**
+- Built the final cohort, frozen assignments, leakage checks, flow and angle figures, and characteristics tables. Reproduce with `uv run python -m lordosis.splits`. Existing assignments are checked and never overwritten.
+- No optional review file. All 115 eligible groups retained, 92 development (19, 18, 19, 18, 18) and 23 test. Test median age was 43 versus 58 in development and the only 3 T scan fell in test. Stratification used LL quintiles only.
+- Ran `uv run ruff format .`, `uv run ruff check --fix .` and `uv run pytest -q --tb=line` with TMPDIR set to the project cache because the default pytest temporary directory was inaccessible. All 50 tests passed.
  
 ---
  

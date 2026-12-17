@@ -2,3 +2,5 @@
 
 - [T03_schematic](figures/T03_schematic.png) · [PDF](figures/T03_schematic.pdf) — Synthetic bone and disc mask with the two fitted upper edges. Use on the measurement slide.
 - [T03_distribution](figures/T03_distribution.png) · [PDF](figures/T03_distribution.pdf) — Distribution of automatic angles after geometry checks. Use on the dataset slide.
+- [T05_flow](figures/T05_flow.png) · [PDF](figures/T05_flow.pdf) — Volumes retained at each stage. Geometry exclusions use the first recorded flag per volume.
+- [T05_angles](figures/T05_angles.png) · [PDF](figures/T05_angles.pdf) — Reference angles by split, with identical bins and percentages calculated separately for each set.
