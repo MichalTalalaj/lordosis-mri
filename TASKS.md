@@ -152,7 +152,7 @@ Status: done
 ---
  
 ## T08 — Cross-validation engine + ResNet-18
-Status: todo
+Status: done
 **Do:**
 - `cv.py`: trains one model config on the 5 folds (train on 4, validate on 1). Saves out-of-fold (OOF) predictions for the whole development set, per-fold metrics, per-epoch logs and the best checkpoint per fold. Runs the leak-guard assertions first. Never loads test aliases.
 - ResNet-18 (torchvision ImageNet weights), `fc` → `Linear(512, 1)`. Targets standardised with the training-fold mean/SD. Defaults: SmoothL1, AdamW (backbone 1e-4, head 1e-3, wd 1e-4), cosine schedule, at most 60 epochs, early stopping on fold-val MAE (patience 12), batch 16, AMP, input 448, light augmentation.
@@ -162,9 +162,11 @@ Status: todo
 3. OOF MAE vs the mean baseline.
 **Report:** `reports/T08_resnet_cv.md` with the CV table (per fold + mean ± SD), the fold boxplot, training curves, OOF Bland–Altman.
 **Notes:**
-- Pending full run. Implemented ResNet training and resumable CV. One invocation runs original and patient-permuted labels under `runs/resnet18/{original,shuffled}/`. Each uses its own training-fold means and population SDs. The leakage alarm triggers if the paired group bootstrap interval for shuffled MAE minus its training-mean MAE lies entirely below zero. Review the actual difference in the follow-up session.
+- Implemented ResNet training and resumable CV. One invocation runs original and patient-permuted labels under `runs/resnet18/{original,shuffled}/`. Each uses its own training-fold means and population SDs. The leakage alarm triggers if the paired group bootstrap interval for shuffled MAE minus its training-mean MAE lies entirely below zero.
 - Used cmd.exe with T03 cache settings because PowerShell registry access failed. Ran `uv run python -m lordosis.cv --config configs/resnet18.yaml --smoke --restart` twice, reducing the initial AMP scale after a skipped update. Both conditions then completed 2 updates on 16 training and 5 validation images each. Verified restored MAEs, disjoint aliases and scaling from saved CSV/JSON. Repeated without `--restart` to verify skipping completed folds.
-- Ran `uv run ruff format .`, `uv run ruff check --fix .`, `uv run pytest -q -o junit_family=legacy --junitxml=runs/t08_tests.xml` (62 passed) and `git status --short -uall`. Full command `uv run python -m lordosis.cv --config configs/resnet18.yaml`. Estimated 11 minutes from startup plus warm smoke epoch time scaled to 5 batches and 600 maximum epochs across both conditions. Early stopping can shorten this. Full checks and report pending.
+- Ran `uv run ruff format .`, `uv run ruff check --fix .`, `uv run pytest -q -o junit_family=legacy --junitxml=runs/t08_tests.xml` (62 passed) and `git status --short -uall`. Full command `uv run python -m lordosis.cv --config configs/resnet18.yaml`.
+- The full run took 200.5 s. All 207 epoch entries in `runs/logs/T08_cv_20261217_204431.log` matched the fold CSVs. Verified 10 checkpoints and reproduced fold and pooled scores for 92 development patients. MAE was 5.0° versus 6.9° for the training mean. Validation exceeded clean training MAE by 3.2° on average. Shuffled MAE was slightly lower than its baseline but the paired difference interval included zero (−1.1° to 0.2°).
+- Repeated the test and Ruff commands above, then ran `uv run python -m lordosis.cv_report` (report and 7 PNG/PDF pairs), `git diff --check` and `git status --short -uall`.
  
 ---
  

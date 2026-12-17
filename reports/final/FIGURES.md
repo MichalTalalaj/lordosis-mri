@@ -9,3 +9,10 @@
 - [OOF_train_mean_scatter](figures/OOF_train_mean_scatter.png) · [PDF](figures/OOF_train_mean_scatter.pdf) — train_mean · Predictions by reference angle. The diagonal marks perfect agreement.
 - [OOF_train_mean_residual](figures/OOF_train_mean_residual.png) · [PDF](figures/OOF_train_mean_residual.pdf) — train_mean · Signed errors by reference angle. Positive errors indicate overestimation.
 - [OOF_train_mean_folds](figures/OOF_train_mean_folds.png) · [PDF](figures/OOF_train_mean_folds.pdf) — Mean absolute error across validation folds for each predictor.
+- [T08_folds](figures/T08_folds.png) · [PDF](figures/T08_folds.pdf) — Mean absolute error across validation folds for each predictor.
+- [T08_agreement](figures/T08_agreement.png) · [PDF](figures/T08_agreement.pdf) — resnet18 agreement. Dashed lines mark the limits of agreement.
+- [T08_curve_fold0](figures/T08_curve_fold0.png) · [PDF](figures/T08_curve_fold0.pdf) — resnet18 training and validation error by epoch.
+- [T08_curve_fold1](figures/T08_curve_fold1.png) · [PDF](figures/T08_curve_fold1.pdf) — resnet18 training and validation error by epoch.
+- [T08_curve_fold2](figures/T08_curve_fold2.png) · [PDF](figures/T08_curve_fold2.pdf) — resnet18 training and validation error by epoch.
+- [T08_curve_fold3](figures/T08_curve_fold3.png) · [PDF](figures/T08_curve_fold3.pdf) — resnet18 training and validation error by epoch.
+- [T08_curve_fold4](figures/T08_curve_fold4.png) · [PDF](figures/T08_curve_fold4.pdf) — resnet18 training and validation error by epoch.
