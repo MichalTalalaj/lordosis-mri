@@ -4,6 +4,7 @@ One task per session (see AGENTS.md). Status: `todo` / `done` / `blocked`.
 Order: T00 → T01 → T02 → T03 → (T04) → T05 → T06 → T07 → T08 → T09 → T10 → T11 → T12 → T13 → T14 → T15.
 Each report in `reports/` must end with `## Verification` (AGENTS.md, safety rails).
 TRIPOD+AI item numbers are given as [TRIPOD x] so T14 knows where each output belongs.
+**Already-implemented tasks:** if code and outputs for a task already exist in the repo (T00–T03 were run once before; see `git log` and `reports/`), don't rewrite from scratch. Verify the existing work against the spec below, fix gaps or rule changes, rerun its checks, and fill in its Notes.
  
 ---
  
@@ -51,23 +52,19 @@ Status: todo
 ---
  
 ## T03 — Ground truth from mask geometry (data filtering, step 2)
-Status: done
+Status: todo
 **Goal:** one reference LL per usable volume, computed automatically from the masks, with automatic exclusion of volumes where the geometry is unreliable. **No manual annotation.**
 **Outputs:** `cache/labels_auto.csv`; `cache/qc/<alias>.png` + `cache/qc/index.html` (contact sheet, flagged first); `reports/T03_ground_truth.md`.
 **Algorithm:**
-1. **Slice:** among the central ±3 slices, the one with the largest class-3 (canal) area; on a tie, nearest the centre; if no canal, the largest foreground. Also compute LL on slice ±1.
+1. **Slice:** among the central ±3 slices, the one with the largest class-3 (canal) area; on a tie, nearest the centre; if no canal, the largest foreground. Also compute LL on slice ±1. **Fallback** (team decision 17 Dec 2026): if the chain breaks on the selected slice, try the other slices within the central ±3 and use one where the chain is complete (largest canal area first, then nearest the centre). All flags, including slice_unstable, still apply. Report how many volumes were recovered this way and list them.
 2. **Components** of class 1 (bone) and class 2 (disc) on that slice: 8-connected, drop those under 20 mm², ordered by superior–inferior centroid.
 3. **Anchor on the discs, not the lowest bone component.** The L5/S1 disc is the lowest disc with bone directly above and below, where the bone below is sacrum-like (area ≥ 0.8 × median bone area). S1 = the bone below it. Walk upward bone/disc/bone: L5 … L1 (L1 = 5th bone above S1), requiring a disc between each pair. If the chain breaks, exclude the volume. Don't guess.
 4. **Endplates:** S1 superior endplate = S1 boundary touching the L5/S1 disc. L1 superior endplate = L1 boundary touching the T12/L1 disc (fallback: L1's superior boundary). Use the T02 functions.
-5. **Automatic exclusion flags:** chain_broken, s1_not_sacrum_like, high_residual (endplate fit RMS > 1.5 mm), slice_unstable (|LL − LL on slice ±1| > 5°), out_of_range (LL < 0° or > 90°), truncated_at_border (any boundary pixel used for the L1 or S1 superior-endplate fit lies within 2 px of an image edge, i.e. the endplate itself is cut off by the field of view; team decision 17 Dec 2026 after P173. The rest of the bone may touch the border: the sacrum normally extends to the bottom edge, and that is not a reason to exclude). Any flag → `included = false` with a reason. Thresholds live in a config and are printed in the report.
+5. **Automatic exclusion flags:** chain_broken, s1_not_sacrum_like, high_residual (endplate fit RMS > 1.5 mm), slice_unstable (|LL − LL on slice ±1| > 5°), out_of_range (LL < 0° or > 90°), truncated_at_border (any boundary pixel used for the L1 or S1 superior-endplate fit lies within 2 px of an image edge, i.e. the endplate itself is cut off by the field of view; team decision 17 Dec 2026 after P173. The rest of the bone may touch the border: the sacrum normally extends to the bottom edge, and that is not a reason to exclude), merged_bone (any bone between L1 and L5 has a superior–inferior height > 1.5 × the median height of the other L1–L5 bones, or has a disc-class fragment lying inside its vertical extent: suggests two vertebrae merged in the mask and a wrong level count; team decision 17 Dec 2026 after P003; list every volume this flag catches in the report). Any flag → `included = false` with a reason. Thresholds live in a config and are printed in the report.
 **QC image:** slice with mask contours, components labelled T12 / L1…L5 / S1, extended endplate lines, LL value, flags. Contact sheet: thumbnails in a grid, flagged ones first, sortable by LL.
 **Report [TRIPOD 7, 8a, 11, 20a]:** a plain-language description of how the angle is measured (with one schematic figure using a synthetic mask, no patient data, saved via `plotting.py`); counts excluded per flag; LL distribution (histogram) of included volumes; how many volumes changed level compared with the old "lowest bone = S1" rule; stated limitation: reference = mask-derived geometry, not a radiologist's measurement.
 **Checks:** every usable volume has a row and a PNG; included LL values are all finite; the T02 tests still pass; neighbouring-slice agreement is summarised (median |Δ|).
 **Notes:**
-- Updated the border check to use the final trimmed endplate pixels on the measurement slice. Saved each fit's minimum distance to the frame, regenerated the labels, private QC gallery, figures and report, and compared the measurements with `cache/t03_whole_bone.csv`. All previous measurements matched exactly.
-- The masks yielded a lower-back curve angle for 151 of 160 usable scans. The automatic checks retained 117 and excluded 43. Checking the fitted edges instead of the entire bones increased the retained count from 56 to 117. Median LL was 46.0° with an interquartile range of 41.0° to 51.8°. The border check flagged P053 and P173. Both had L1 fits on the top edge.
-- All 41 tests passed, including 9 geometry tests. Mask audit covered 302 fits, 0 disagreements. Included neighbours had 234/234 pairs, median absolute change 1.6°. The audit initially counted an extra disc touching S1 in P131. Checking contact with the bone above resolved it without changing labels.
-- Ran `uv run pytest tests/test_labels.py -k border -q --tb=line`, `uv run python -m lordosis.labels`, `uv run ruff format .`, `uv run ruff check --fix .`, `uv run python -m lordosis.labels_report --verify` (includes `uv run pytest`) and `uv run python -m lordosis.labels_report` for regeneration from saved CSV and JSON. Used cmd.exe with UV_CACHE_DIR=.uv-cache, PYTHONUTF8=1, UV_SYSTEM_CERTS=false, TEMP and TMP under runs, and MPLCONFIGDIR=runs/mpl because PowerShell startup failed.
  
 ---
  
