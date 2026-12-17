@@ -176,6 +176,10 @@ Status: todo
 Because the backbone is frozen, **cache the patch features once per image (no augmentation)** to make CV and tuning fast. State in the report that this model is trained without augmentation, and why.
 **Same CV protocol, sanity checks and report structure as T08** → `reports/T09_dino_frozen_cv.md`, plus VRAM use and time per epoch.
 **Notes:**
+- Implemented the frozen backbone, slice- and revision-specific float32 cache and convolutional head in the shared CV engine. Used the PyTorch default dropout probability of 0.5. Only head parameters enter AdamW and checkpoints. No augmentation because each image has one fixed grid.
+- Used cmd.exe with T03 settings plus `HF_HOME=%CD%\cache\hf`, `HF_HUB_DISABLE_XET=1` and `HF_HUB_DOWNLOAD_TIMEOUT=90` after Xet failed. Ran `uv run python -m lordosis.cv --config configs/dino_frozen.yaml --smoke --restart` twice. First pass created 21 grids (392.3 MiB peak allocated during extraction, summary copied to `runs/t09_first.json`). Second pass reused all 21. Checked saved memberships, training scales and restored validation MAEs for both conditions, each with 16 training and 5 validation images and 2 optimizer updates.
+- Ran `uv run ruff check tests/test_dino.py --unsafe-fixes --fix` for two dictionary literals, `uv run ruff format .`, `uv run ruff check --fix .`, `uv run pytest -q -o junit_family=legacy --junitxml=runs/t09_tests.xml` (64 passed), `git diff --check` and `git status --short -uall`.
+- Pending pipeline run `uv run python -m lordosis.cv --config configs/dino_frozen.yaml`. Verify full results and extend the report generator for T09 after the run.
  
 ---
  

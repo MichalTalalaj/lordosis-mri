@@ -12,12 +12,18 @@ from torch import nn
 from torch.utils.data import DataLoader
 from torchvision.models import ResNet18_Weights, resnet18
 
+from lordosis import dino
 from lordosis.config import PROJECT_ROOT
 from lordosis.data import LordosisDataset
 
 
 def build_model(cfg: dict) -> tuple[nn.Module, torch.optim.Optimizer]:
     """Use separate AdamW rates for pretrained layers and the new head."""
+    if cfg["model"] == "dino_frozen":
+        model = dino.head(cfg["dropout"]).cuda()
+        return model, torch.optim.AdamW(
+            model.parameters(), lr=cfg["head_lr"], weight_decay=cfg["weight_decay"]
+        )
     if cfg["model"] != "resnet18":
         raise ValueError("Unknown model")
     torch.hub.set_dir(str(PROJECT_ROOT / "cache/torch"))
@@ -76,6 +82,9 @@ def fit_fold(
     np.random.seed(seed)
     torch.manual_seed(seed)
     mean, sd = target_scale(train)
+    frozen = cfg["model"] == "dino_frozen"
+    if frozen:
+        torch.cuda.reset_peak_memory_stats()
     model, optimizer = build_model(cfg)
     epochs = cfg["epochs"]
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, epochs)
@@ -84,12 +93,16 @@ def fit_fold(
     loss_fn = nn.SmoothL1Loss()
 
     def loader(rows: pd.DataFrame, training: bool = False) -> DataLoader:
-        dataset = LordosisDataset(
-            rows,
-            role="train" if training else "val",
-            fold=k,
-            size=cfg["size"],
-            augment=cfg["augment"],
+        dataset = (
+            dino.samples(rows, cfg)
+            if frozen
+            else LordosisDataset(
+                rows,
+                role="train" if training else "val",
+                fold=k,
+                size=cfg["size"],
+                augment=cfg["augment"],
+            )
         )
         return DataLoader(
             dataset,
@@ -165,14 +178,19 @@ def fit_fold(
     if not np.isclose(mae(predictions), best, atol=1e-4):
         raise ValueError("Restored checkpoint mismatch")
     predictions.assign(fold=k).to_csv(folder / "predictions.csv", index=False)
-    clean = LordosisDataset(
-        train, role="train", fold=k, size=cfg["size"], augment="none"
+    clean = (
+        batches.dataset
+        if frozen
+        else LordosisDataset(
+            train, role="train", fold=k, size=cfg["size"], augment="none"
+        )
     )
     clean_train = predict(
         model, DataLoader(clean, batch_size=cfg["batch_size"]), mean, sd, amp
     )
     clean_train.to_csv(folder / "train.csv", index=False)
     return {
+        **({"peak_mib": torch.cuda.max_memory_allocated() / 2**20} if frozen else {}),
         "seed": seed,
         "mean": mean,
         "sd": sd,

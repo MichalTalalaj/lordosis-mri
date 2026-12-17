@@ -1,0 +1,113 @@
+"""Frozen DINOv2 patch extraction and spatial regression head."""
+
+from hashlib import sha256
+from pathlib import Path
+from time import perf_counter
+
+import numpy as np
+import pandas as pd
+import torch
+from torch import nn
+
+from lordosis.config import PROJECT_ROOT
+from lordosis.data import model_input
+from lordosis.preprocess import SLICES
+
+CACHE = PROJECT_ROOT / "cache"
+SHAPE = (768, 37, 37)
+
+
+def head(dropout: float) -> nn.Sequential:
+    """Regress one standardized angle from a spatial patch grid."""
+    return nn.Sequential(
+        nn.Conv2d(768, 256, 3, padding=1),
+        nn.BatchNorm2d(256),
+        nn.ReLU(),
+        nn.Conv2d(256, 128, 3, stride=2, padding=1),
+        nn.BatchNorm2d(128),
+        nn.ReLU(),
+        nn.AdaptiveAvgPool2d(1),
+        nn.Flatten(),
+        nn.Dropout(dropout),
+        nn.Linear(128, 1),
+    )
+
+
+def patches(backbone: nn.Module, images: torch.Tensor) -> torch.Tensor:
+    """Remove CLS and restore row-major patch order."""
+    if images.shape[1:] != (3, 518, 518):
+        raise ValueError("Expected 518 square RGB input")
+    tokens = backbone(pixel_values=images).last_hidden_state[:, 1:]
+    if tokens.shape != (len(images), 37 * 37, 768):
+        raise ValueError("Unexpected patch tokens")
+    return tokens.transpose(1, 2).reshape(len(images), *SHAPE).contiguous()
+
+
+def feature_path(alias: str, cfg: dict) -> Path:
+    """Invalidate features when the slice or pretrained revision changes."""
+    digest = sha256((SLICES / f"{alias}.npy").read_bytes()).hexdigest()
+    return CACHE / "dino_v1" / cfg["revision"] / f"{alias}_{digest}.npy"
+
+
+def load_feature(path: Path) -> torch.Tensor:
+    x = np.load(path)
+    if x.shape != SHAPE or x.dtype != np.float32 or not np.isfinite(x).all():
+        raise ValueError("Invalid cached patch grid")
+    return torch.from_numpy(x)
+
+
+@torch.no_grad()
+def prepare(rows: pd.DataFrame, cfg: dict) -> dict:
+    """Extract each missing development grid once, independent of targets."""
+    if (
+        cfg["augment"] != "none"
+        or cfg["size"] != 518
+        or not rows.split.eq("train").all()
+    ):
+        raise ValueError("Expected unaugmented development images at 518")
+    torch.manual_seed(cfg["seed"])
+    torch.cuda.reset_peak_memory_stats()
+    start = perf_counter()
+    backbone = None
+    created = 0
+    for alias in rows.alias:
+        path = feature_path(alias, cfg)
+        if not path.exists():
+            if backbone is None:
+                from transformers import Dinov2Model
+
+                backbone = (
+                    Dinov2Model.from_pretrained(
+                        "facebook/dinov2-base",
+                        revision=cfg["revision"],
+                        cache_dir=str(CACHE / "hf/hub"),
+                    )
+                    .requires_grad_(False)
+                    .eval()
+                    .cuda()
+                )
+            image = model_input(np.load(SLICES / f"{alias}.npy"), cfg["size"])
+            grid = patches(backbone, image[None].cuda())[0].cpu().numpy()
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_suffix(".tmp.npy")
+            np.save(tmp, grid)
+            load_feature(tmp)
+            tmp.replace(path)
+            created += 1
+        else:
+            load_feature(path)
+    return {
+        "count": len(rows),
+        "shape": list(SHAPE),
+        "created": created,
+        "peak_mib": torch.cuda.max_memory_allocated() / 2**20,
+        "seconds": perf_counter() - start,
+    }
+
+
+def samples(rows: pd.DataFrame, cfg: dict) -> list:
+    """Pair cached grids with the current fold's original or shuffled targets."""
+    return [
+        (load_feature(feature_path(row.alias, cfg)), float(row.LL), row.alias)
+        for row in rows.itertuples()
+    ]

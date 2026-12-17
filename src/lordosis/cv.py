@@ -70,6 +70,8 @@ def run_cv(
         },
         "development": dev[["alias", "fold", "subject_group", "LL"]].to_dict("records"),
     }
+    if cfg.get("model") == "dino_frozen":
+        metadata["versions"]["transformers"] = version("transformers")
     info = root / "run.json"
     if info.exists() and not restart and json.loads(info.read_text()) != metadata:
         raise ValueError("Run inputs changed. Use --restart to retrain all folds.")
@@ -127,7 +129,15 @@ def main() -> None:
     logs.mkdir(exist_ok=True, parents=True)
     (root / "DONE").unlink(missing_ok=True)
     start = perf_counter()
-    with (logs / f"T08_{root.name}.log").open("a", encoding="utf-8") as log:
+    extra = {}
+    task = "T08"
+    if cfg["model"] == "dino_frozen":
+        from lordosis.dino import prepare
+
+        task = "T09"
+        selected = pd.concat(partition(dev, 0, True)) if args.smoke else dev
+        extra["features"] = prepare(selected, cfg)
+    with (logs / f"{task}_{root.name}.log").open("a", encoding="utf-8") as log:
         for mode in ("original", "shuffled"):
             rows = dev.copy()
             if mode == "shuffled":
@@ -143,7 +153,12 @@ def main() -> None:
                 )
     save(
         root / "summary.json",
-        {"seconds": perf_counter() - start, "config": cfg, "git_commit": commit()},
+        {
+            "seconds": perf_counter() - start,
+            "config": cfg,
+            "git_commit": commit(),
+            **extra,
+        },
     )
     (root / "DONE").touch()
 
