@@ -54,6 +54,8 @@ function Invoke-Codex([string]$task, [string]$prompt) {
 
 # Codex can't write to .git inside its sandbox, so the script commits its work.
 function Save-Work([string]$task, [string]$msg) {
+    uv run ruff format . *> $null      # formatting/safe lint fixes only; never blocks
+    uv run ruff check --fix . *> $null
     git add -A
     $staged = @(git diff --cached --name-only)
     if ($staged.Count -eq 0) { return }
@@ -84,7 +86,7 @@ foreach ($task in $AllTasks) {
     if ($task -eq $From) { $started = $true }
     if (-not $started) { continue }
 
-    $s = Invoke-Codex $task "Read AGENTS.md and TASKS.md. Do $task only, following the safety rails. Finish with the session-end steps from AGENTS.md."
+    $s = Invoke-Codex $task "Read AGENTS.md and TASKS.md. Do $task only, following the safety rails. If earlier work on $task is already in the working tree, continue from it. Fix lint, failing tests and bugs in your own code yourself without asking; stop with NEEDS_USER only for decisions outside the task. Finish with the session-end steps from AGENTS.md."
     $runs = 0
     while ($s.status -eq "RUN_REQUIRED") {
         if (++$runs -gt 5) { Stop-Pipeline "$task asked for more than 5 runs" }

@@ -46,7 +46,7 @@ Status: done
 ---
 
 ## T02 — Geometry utilities and tests
-Status: todo
+Status: done
 **Do (`geometry.py`):** pixel → mm conversion; total-least-squares (PCA) line fit in mm; endplate tilt and the signed LL formula from AGENTS.md; boundary pixels of component A touching component B (dilation by k px), with a fallback to A's superior boundary; trimming to the central 80% of the endplate.
 **Tests (synthetic masks):**
 - Known tilts recovered within 1° (e.g. L1 −5°, S1 +40° → LL 45°).
@@ -56,6 +56,10 @@ Status: todo
 - Rotating the whole synthetic image by ±15° leaves LL unchanged within 1°.
 **Checks:** all tests pass; the report shows a table of synthetic cases (true vs recovered).
 **Notes:**
+- Continued the existing geometry utilities, synthetic masks and report generator. Contact uses eight-neighbour dilation. The superior fallback takes the first occupied SI pixel per AP position. Trimming keeps the central 80% of length along the initial PCA line in mm before refitting.
+- Ran `uv run ruff check --fix --unsafe-fixes src/lordosis/geometry_report.py tests/test_geometry.py` for dictionary literals and string grouping, then `uv run ruff format .` and `uv run ruff check --fix .`. Used cmd.exe with UV_CACHE_DIR=.uv-cache, PYTHONUTF8=1 and TEMP/TMP under runs because PowerShell startup failed.
+- `uv run python -m lordosis.geometry_report --verify` ran pytest (16 passed), saved measurements in `runs/t02_geometry.json` and generated `reports/T02_geometry.md`. Ran `uv run python -m lordosis.geometry_report` to regenerate from JSON. Across 6 synthetic cases the largest LL error was 0.2° and the largest rotation-induced change was 0.1°. Differences use unrounded angles.
+- Ran `git check-ignore runs/t02_geometry.json runs/t02_geometry.xml runs/codex_status.json`, `git status --short -uall` and `git diff --check`. All three private outputs are ignored.
 
 ---
 
