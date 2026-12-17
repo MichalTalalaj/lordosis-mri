@@ -1,0 +1,2 @@
+# Use forward slashes. Relative paths start at the repository root.
+data_root: 'D:/datasets/lumbar'

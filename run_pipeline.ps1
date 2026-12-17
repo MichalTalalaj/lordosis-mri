@@ -46,10 +46,24 @@ function Invoke-Codex([string]$task, [string]$prompt) {
         $prompt = "A previous session on $task was interrupted. Check git status and the repo state, then continue $task following AGENTS.md."
     }
     if (-not (Test-Path $StatusFile)) { Stop-Pipeline "$task finished without $StatusFile. See $log" }
-    if (git status --porcelain) { Stop-Pipeline "$task left uncommitted changes. Run 'git status' and see $log" }
     $s = Get-Content $StatusFile -Raw | ConvertFrom-Json
     Write-Host "Status: $($s.status) | verification: $($s.verification) | $($s.message)"
+    if ($s.status -ne "NEEDS_USER") { Save-Work $task $s.message }
     return $s
+}
+
+# Codex can't write to .git inside its sandbox, so the script commits its work.
+function Save-Work([string]$task, [string]$msg) {
+    git add -A
+    $staged = @(git diff --cached --name-only)
+    if ($staged.Count -eq 0) { return }
+    $bad = $staged | Where-Object { $_ -match '^(data|cache|runs)/' -or $_ -match '\.(nii|gz|dcm|npy|pt|pth|ckpt|db)$' }
+    if ($bad) { git reset -q; Stop-Pipeline "Refusing to commit data/caches/checkpoints: $($bad -join ', ')" }
+    $clean = $msg -replace '[^\w\s\.,:;()\-/%+]', ''
+    if ($clean.Length -gt 100) { $clean = $clean.Substring(0, 100) }
+    git commit -q -m "${task}: $clean"
+    if ($LASTEXITCODE -ne 0) { Stop-Pipeline "git commit failed for $task" }
+    Write-Host "Committed: ${task}: $clean" -ForegroundColor DarkGray
 }
 
 function Invoke-Run([string]$task, $s) {
