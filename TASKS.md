@@ -5,6 +5,10 @@ Order: T00 → T01 → T02 → T03 → (T04) → T05 → T06 → T07 → T08 →
 Each report in `reports/` must end with `## Verification` (AGENTS.md, safety rails).
 TRIPOD+AI item numbers are given as [TRIPOD x] so T14 knows where each output belongs.
 **Already-implemented tasks:** if code and outputs for a task already exist in the repo (T00–T03 were run once before; see `git log` and `reports/`), don't rewrite from scratch. Verify the existing work against the spec below, fix gaps or rule changes, rerun its checks, and fill in its Notes.
+**Long runs (T08–T13), team decisions 17 Dec 2026:**
+- **Resumable after Ctrl+C:** `cv` skips folds whose final metrics file already exists (`--restart` to redo them); Optuna studies resume from their SQLite storage; every run writes a `DONE` marker last, so partial outputs are never mistaken for finished ones.
+- **Visible progress:** every long run prints one line per epoch (fold k/5, epoch, train MAE, val MAE, elapsed, ETA) and one line per Optuna trial (trial n/N, MAE, best so far, ETA for the study), both to the console and to its log file in `runs/logs/`.
+- **Realistic ETA:** every RUN_REQUIRED status gives `eta_minutes` measured from the smoke test.
  
 ---
  
@@ -85,7 +89,7 @@ Status: done
 ---
  
 ## T04 — HUMAN (optional): angle sanity check
-Status: todo
+Status: done
 **Codex prepares only:** `cache/qc/review.csv` (alias, LL, flags, included, verdict, note) and a short instruction in `reports/T04_review_howto.md`: open `cache/qc/index.html`, look at whether the lines sit on the L1 and S1 top endplates, and write `exclude` + a reason if not.
 **Rules:** the verdict can **only exclude** a volume, never change an angle. A blank verdict = keep. The pipeline must work whether or not this is done. T05 reads the file if it exists and reports how many were checked and excluded [TRIPOD 8b, 8c].
 **Notes:**
@@ -139,7 +143,7 @@ Status: todo
 Status: todo
 **Do:**
 - `cv.py`: trains one model config on the 5 folds (train on 4, validate on 1). Saves out-of-fold (OOF) predictions for the whole development set, per-fold metrics, per-epoch logs and the best checkpoint per fold. Runs the leak-guard assertions first. Never loads test aliases.
-- ResNet-18 (torchvision ImageNet weights), `fc` → `Linear(512, 1)`. Targets standardised with the training-fold mean/SD. Defaults: SmoothL1, AdamW (backbone 1e-4, head 1e-3, wd 1e-4), cosine schedule, at most 80 epochs, early stopping on fold-val MAE (patience 15), batch 16, AMP, input 448, light augmentation.
+- ResNet-18 (torchvision ImageNet weights), `fc` → `Linear(512, 1)`. Targets standardised with the training-fold mean/SD. Defaults: SmoothL1, AdamW (backbone 1e-4, head 1e-3, wd 1e-4), cosine schedule, at most 60 epochs, early stopping on fold-val MAE (patience 12), batch 16, AMP, input 448, light augmentation.
 **Sanity checks (must be in the report):**
 1. **Shuffled-label check:** the same CV with LL values shuffled across patients must do no better than the mean baseline. If it clearly beats it, something is leaking: stop.
 2. **Overfitting check:** train vs validation MAE per fold.
@@ -170,7 +174,7 @@ Status: todo
 Status: todo
 **Do:**
 - `tune.py`: an Optuna study per model. **Objective = mean 5-fold CV validation MAE on the development set.** TPE sampler (seed 42) + median pruner, SQLite storage in `runs/optuna/` so it can resume.
-- Budgets (configurable): ResNet 25 trials, DINO-frozen 40 trials (cached features), DINO-ft2 10 trials.
+- Budgets (configurable): ResNet 20 trials, DINO-frozen 40 trials (cached features), DINO-ft2 6 trials, each also capped by `--timeout-hours` (default 4 per model); stops at whichever comes first. More trials can be added later by resuming the same study.
 - Small search spaces only: learning rate(s), weight decay, dropout, head width (DINO), loss (SmoothL1 beta / MSE), batch size. Augmentation is **not** tuned (fixed light).
 - Write the best config for each model to `configs/final/<model>.yaml` and rerun CV with it to produce final OOF predictions.
 **Report [TRIPOD 12c, 21]:** `reports/T11_tuning.md` with the search space table, number of trials, best values, an optimisation history plot, and default vs tuned CV MAE. Note: CV scores used for tuning are optimistic, and the honest estimate is the test set (T12).
@@ -233,4 +237,5 @@ Status: todo
 9. No raw data, MRI figures or identifiers are committed (`git ls-files` scan).
 10. The TRIPOD checklist has no item missing; every TEAM TO FILL is listed at the top.
 **Notes:**
+ 
  
