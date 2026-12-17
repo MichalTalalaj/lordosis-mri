@@ -1,0 +1,7 @@
+central_radius: 3
+min_area_mm2: 20
+sacrum_ratio: 0.8
+max_rms_mm: 1.5
+max_delta_deg: 5
+min_ll_deg: 0
+max_ll_deg: 90

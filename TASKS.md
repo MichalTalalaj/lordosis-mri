@@ -8,7 +8,7 @@ TRIPOD+AI item numbers are given as [TRIPOD x] so T14 knows where each output be
 ---
 
 ## T00 — Scaffold and environment
-Status: done
+Status: todo
 **Context:** the repo already has `AGENTS.md`, `TASKS.md`, `DATASET_REPORT.md` and a starter `.gitignore`. Extend the `.gitignore`, don't replace it.
 **Do:**
 - `pyproject.toml` (package `lordosis`, src layout). Deps: torch, torchvision, numpy, scipy, scikit-image, scikit-learn, nibabel, pydicom, pandas, matplotlib, pyyaml, transformers, optuna, tqdm; dev: pytest, ruff. PyTorch CUDA 12.8+ index (Windows).
@@ -18,16 +18,11 @@ Status: done
 - README: setup on Windows with uv (PowerShell commands), how to set `LORDOSIS_DATA_ROOT`, how to run tests.
 **Checks:** `uv run python -m lordosis.env_check` shows the GPU and the data root; `uv run pytest` passes; `git status` lists no data files.
 **Notes:**
-- All T00 checks passed. The sandbox made .git read-only, so staging failed when Git tried to create .git/index.lock. The required commit and clean working tree are pending.
-- Added the uv package and lockfile, private dataset configuration, environment check, synthetic configuration tests and Windows setup guide. Extended the starter ignores for Python tools and local builds.
-- Ran `uv sync`, `uv run ruff format src tests`, `uv run ruff check src tests`, `uv run python -m lordosis.env_check`, `uv run pytest`, `git status --short -uall` and `git check-ignore data/ cache/ runs/ configs/paths.yaml reports/final/figures/mri/ .venv/ example.nii.gz example.dcm`.
-- Python 3.11.17, torch 2.11.0+cu128, CUDA 12.8 available on NVIDIA GeForce RTX 5070. The private YAML pointed to 173 subject folders. All 4 tests passed, Ruff passed and Git showed no data files.
-- The sandbox denied access to the default uv cache and PowerShell startup failed. Used cmd.exe with UV_CACHE_DIR=.uv-cache, UV_PYTHON pointing to the installed uv interpreter, UV_SYSTEM_CERTS=false and temporary files under runs for verification.
 
 ---
 
 ## T01 — Manifest, subject groups and metadata (data filtering, step 1)
-Status: done
+Status: todo
 **Outputs:** `cache/manifest.csv` (gitignored); `reports/T01_manifest.md`.
 **Columns:** alias, subject_folder, image_path, mask_path, shape, spacing_ap_mm, spacing_si_mm, spacing_lr_mm, n_slices, image_hash, duplicate_of, subject_group, age, sex, manufacturer, model, field_strength_T, study_year, weighting (T2 / unknown), usable, exclude_reason.
 **Rules:**
@@ -38,15 +33,11 @@ Status: done
 **Report [TRIPOD 5a, 5b, 6b, 11, 20a]:** counts at each filtering step (folders → sagittal present → mask present → non-duplicate), every exclusion with its reason, study year range, missingness per metadata field, group sizes and why each merge happened.
 **Checks:** P036/P047 in one group; the alias mapping is stable on rerun; the counts add up at every step.
 **Notes:**
-- Built the sagittal manifest, alias-only report and synthetic tests. Ran `uv run python -m lordosis.manifest` twice after accepting year-only dates. `copy /y cache\manifest.csv cache\manifest_compare.csv` between runs and `fc /b cache\manifest.csv cache\manifest_compare.csv` after the rerun confirmed identical files. Used the T00 cmd.exe environment with PYTHONUTF8=1.
-- Filtering passed (173 → 169 → 161 → 160). P047 duplicates P036. The shared placeholder matched all 9 anonymized manufacturers. Pydicom warned about long UIDs, which were compared in full.
-- Resolved the previous 10 Ruff findings and calculated report counts directly from the CSV. Ran `uv run ruff format src/lordosis/manifest.py src/lordosis/manifest_report.py tests/test_manifest.py`, `uv run ruff check src tests`, `uv run pytest`, `uv run python -m lordosis.manifest` and `fc /b cache\manifest.csv cache\manifest_compare.csv`. The CSV was byte-identical. There were 172 groups across all folders and 9 usable scans with unknown weighting.
-- Ran `uv run python -m lordosis.manifest_report --verify` to save Ruff, pytest (7 passed) and Git ignore results (4 private paths ignored). Regenerate from saved CSV and JSON with `uv run python -m lordosis.manifest_report`. Checked `git status --short -uall` and `git diff --check`. No private files listed.
 
 ---
 
 ## T02 — Geometry utilities and tests
-Status: done
+Status: todo
 **Do (`geometry.py`):** pixel → mm conversion; total-least-squares (PCA) line fit in mm; endplate tilt and the signed LL formula from AGENTS.md; boundary pixels of component A touching component B (dilation by k px), with a fallback to A's superior boundary; trimming to the central 80% of the endplate.
 **Tests (synthetic masks):**
 - Known tilts recovered within 1° (e.g. L1 −5°, S1 +40° → LL 45°).
@@ -56,15 +47,11 @@ Status: done
 - Rotating the whole synthetic image by ±15° leaves LL unchanged within 1°.
 **Checks:** all tests pass; the report shows a table of synthetic cases (true vs recovered).
 **Notes:**
-- Continued the existing geometry utilities, synthetic masks and report generator. Contact uses eight-neighbour dilation. The superior fallback takes the first occupied SI pixel per AP position. Trimming keeps the central 80% of length along the initial PCA line in mm before refitting.
-- Ran `uv run ruff check --fix --unsafe-fixes src/lordosis/geometry_report.py tests/test_geometry.py` for dictionary literals and string grouping, then `uv run ruff format .` and `uv run ruff check --fix .`. Used cmd.exe with UV_CACHE_DIR=.uv-cache, PYTHONUTF8=1 and TEMP/TMP under runs because PowerShell startup failed.
-- `uv run python -m lordosis.geometry_report --verify` ran pytest (16 passed), saved measurements in `runs/t02_geometry.json` and generated `reports/T02_geometry.md`. Ran `uv run python -m lordosis.geometry_report` to regenerate from JSON. Across 6 synthetic cases the largest LL error was 0.2° and the largest rotation-induced change was 0.1°. Differences use unrounded angles.
-- Ran `git check-ignore runs/t02_geometry.json runs/t02_geometry.xml runs/codex_status.json`, `git status --short -uall` and `git diff --check`. All three private outputs are ignored.
 
 ---
 
 ## T03 — Ground truth from mask geometry (data filtering, step 2)
-Status: todo
+Status: done
 **Goal:** one reference LL per usable volume, computed automatically from the masks, with automatic exclusion of volumes where the geometry is unreliable. **No manual annotation.**
 **Outputs:** `cache/labels_auto.csv`; `cache/qc/<alias>.png` + `cache/qc/index.html` (contact sheet, flagged first); `reports/T03_ground_truth.md`.
 **Algorithm:**
@@ -72,11 +59,15 @@ Status: todo
 2. **Components** of class 1 (bone) and class 2 (disc) on that slice: 8-connected, drop those under 20 mm², ordered by superior–inferior centroid.
 3. **Anchor on the discs, not the lowest bone component.** The L5/S1 disc is the lowest disc with bone directly above and below, where the bone below is sacrum-like (area ≥ 0.8 × median bone area). S1 = the bone below it. Walk upward bone/disc/bone: L5 … L1 (L1 = 5th bone above S1), requiring a disc between each pair. If the chain breaks, exclude the volume. Don't guess.
 4. **Endplates:** S1 superior endplate = S1 boundary touching the L5/S1 disc. L1 superior endplate = L1 boundary touching the T12/L1 disc (fallback: L1's superior boundary). Use the T02 functions.
-5. **Automatic exclusion flags:** chain_broken, s1_not_sacrum_like, high_residual (endplate fit RMS > 1.5 mm), slice_unstable (|LL − LL on slice ±1| > 5°), out_of_range (LL < 0° or > 90°). Any flag → `included = false` with a reason. Thresholds live in a config and are printed in the report.
+5. **Automatic exclusion flags:** chain_broken, s1_not_sacrum_like, high_residual (endplate fit RMS > 1.5 mm), slice_unstable (|LL − LL on slice ±1| > 5°), out_of_range (LL < 0° or > 90°), truncated_at_border (the L1 or S1 component touches the image border on the measurement slice, i.e. the vertebra is cut off by the field of view; team decision 17 Dec 2026 after P173). Any flag → `included = false` with a reason. Thresholds live in a config and are printed in the report.
 **QC image:** slice with mask contours, components labelled T12 / L1…L5 / S1, extended endplate lines, LL value, flags. Contact sheet: thumbnails in a grid, flagged ones first, sortable by LL.
 **Report [TRIPOD 7, 8a, 11, 20a]:** a plain-language description of how the angle is measured (with one schematic figure using a synthetic mask, no patient data, saved via `plotting.py`); counts excluded per flag; LL distribution (histogram) of included volumes; how many volumes changed level compared with the old "lowest bone = S1" rule; stated limitation: reference = mask-derived geometry, not a radiologist's measurement.
 **Checks:** every usable volume has a row and a PNG; included LL values are all finite; the T02 tests still pass; neighbouring-slice agreement is summarised (median |Δ|).
 **Notes:**
+- Continued the automatic labels, private QC gallery, synthetic schematic, histogram and report. Added the team's whole-component border exclusion on the measurement slice only. No angles were corrected.
+- The masks yielded a lower-back curve angle for 151 of 160 usable scans. The automatic checks retained 56 and excluded 104. Border contact alone accounted for 62 exclusions. In 69 scans the S1 component reached the bottom edge. P173 was excluded. Median LL was 48.4° with an interquartile range of 42.4° to 54.0°.
+- Ran `uv run pytest tests/test_labels.py -k border -q --tb=line`, `uv run python -m lordosis.labels`, `uv run ruff format .`, `uv run ruff check --fix .`, `uv run python -m lordosis.labels_report --verify` (runs `uv run pytest`) and `uv run python -m lordosis.labels_report` to regenerate from saved CSV and JSON. Used cmd.exe with UV_CACHE_DIR=.uv-cache, PYTHONUTF8=1, UV_SYSTEM_CERTS=false and TEMP/TMP under runs because PowerShell startup failed.
+- Verification passed with 33 passed, including 9 geometry tests. Independent border check covered 306 assigned bones, 0 disagreements. Included neighbours had 112/112 pairs, median absolute change 1.8°. Checked `git status --short -uall`, `git check-ignore cache/labels_auto.csv cache/qc/index.html cache/qc/P173.png cache/labels_audit.json cache/t03_before_border.csv runs/t03_checks.json runs/t03_checks.xml runs/codex_status.json` and `git diff --check`.
 
 ---
 
