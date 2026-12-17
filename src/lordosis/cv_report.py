@@ -1,5 +1,6 @@
-"""Recheck the full ResNet run and regenerate the development report."""
+"""Recheck a full CV run and regenerate its development report."""
 
+import argparse
 import json
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -9,14 +10,12 @@ import pandas as pd
 import torch
 import yaml
 
-from lordosis import plotting
+from lordosis import dino, plotting
 from lordosis.config import PROJECT_ROOT
 from lordosis.cv import partition, scores
 from lordosis.evaluate import RUNS, align, train_mean
 from lordosis.metrics import CONFIDENCE, RESAMPLES
 from lordosis.preprocess_audit import development
-
-ROOT = RUNS / "resnet18"
 
 
 def read(path: Path) -> dict:
@@ -25,7 +24,7 @@ def read(path: Path) -> dict:
 
 def audit(dev: pd.DataFrame, mode: str, summary: dict) -> tuple[dict, pd.DataFrame]:
     """Reconstruct fold memberships, target scales and scores independently of run metadata."""
-    root = ROOT / mode
+    root = RUNS / summary["config"]["model"] / mode
     info = read(root / "run.json")
     cfg = summary["config"]
     assert (root / "DONE").is_file()
@@ -51,7 +50,11 @@ def audit(dev: pd.DataFrame, mode: str, summary: dict) -> tuple[dict, pd.DataFra
             checkpoint["fold"] == k
             and checkpoint["epoch"] == best == result["best_epoch"]
         )
-        assert checkpoint["model"]["fc.weight"].shape == (1, 512)
+        if cfg["model"] == "dino_frozen":
+            dino.head(cfg["dropout"]).load_state_dict(checkpoint["model"])
+            assert history.seconds.gt(0).all() and result["peak_mib"] > 0
+        else:
+            assert checkpoint["model"]["fc.weight"].shape == (1, 512)
         mean = train.LL.mean()
         for data in (checkpoint, result):
             np.testing.assert_allclose(
@@ -81,6 +84,8 @@ def audit(dev: pd.DataFrame, mode: str, summary: dict) -> tuple[dict, pd.DataFra
                 "fold": k,
                 "n": len(val),
                 "epochs": len(history),
+                "seconds": history.seconds.sum(),
+                "peak": result.get("peak_mib"),
                 "best": best,
                 "train": result["train_mae"],
                 "validation": result["val_mae"],
@@ -101,10 +106,21 @@ def interval(metric: dict, digits: int = 1) -> str:
 
 def main() -> None:
     """Build the report only after the saved evidence passes the checks."""
-    assert (ROOT / "DONE").is_file()
-    summary = read(ROOT / "summary.json")
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--model", choices=["resnet18", "dino_frozen"], default="resnet18"
+    )
+    model = parser.parse_args().model
+    frozen = model == "dino_frozen"
+    task = "T09" if frozen else "T08"
+    title = "Frozen DINOv2 ViT-B/14" if frozen else "ResNet-18"
+    filename = "T09_dino_frozen_cv.md" if frozen else "T08_resnet_cv.md"
+    root = RUNS / model
+    assert (root / "DONE").is_file()
+    summary = read(root / "summary.json")
     cfg = summary["config"]
-    assert cfg == yaml.safe_load((PROJECT_ROOT / "configs/resnet18.yaml").read_text())
+    assert cfg["model"] == model
+    assert cfg == yaml.safe_load((PROJECT_ROOT / f"configs/{model}.yaml").read_text())
     dev = development()
     assert dev.subject_group.is_unique
     real, folds = audit(dev, "original", summary)
@@ -113,28 +129,65 @@ def main() -> None:
     delta = shuffled["mae_minus_train_mean"]
     if delta["ci"][1] < 0:
         raise ValueError("Shuffled labels clearly beat the baseline")
-    suite = ET.parse(RUNS / "t08_tests.xml").find("testsuite")
+    tests = f"{task.lower()}_tests.xml"
+    suite = ET.parse(RUNS / tests).find("testsuite")
     assert all(int(suite.get(key)) == 0 for key in ("errors", "failures", "skipped"))
-    model = cfg["model"]
+    resources = cache_check = ""
+    batches = "augmented batches"
+    command = "uv run python -m lordosis.cv_report"
+    if frozen:
+        command += f" --model {model}"
+        batches = "cached features without augmentation"
+        features = summary["features"]
+        assert cfg["augment"] == "none" and cfg["size"] == 518
+        assert features["count"] == len(dev) and tuple(features["shape"]) == dino.SHAPE
+        assert 0 <= features["created"] <= len(dev) and features["peak_mib"] > 0
+        for alias in dev.alias:
+            dino.load_feature(dino.feature_path(alias, cfg))
+        channels, height, width = features["shape"]
+        both = pd.concat([folds, other])
+        first = pd.read_csv(root / "original/fold0/epochs.csv").seconds.iloc[0]
+        upper = real["mae_minus_train_mean"]["ci"][1]
+        rounding = (
+            "The paired MAE difference has an upper confidence limit just below zero. "
+            "It rounds to zero in the verification table, so the evidence for an improvement is borderline."
+            if -0.05 < upper < 0
+            else ""
+        )
+        resources = f"""
+{rounding}
+
+## Frozen features and GPU use
+
+The frozen backbone processed {cfg["size"]} × {cfg["size"]} slices directly. After dropping the CLS token, we cached one {height} × {width} grid of {channels} features per slice. Only the convolutional head learned from the angles. We used no augmentation because a transformed image would need a new grid.
+
+Cache preparation took {features["seconds"]:.1f} s and peaked at {features["peak_mib"]:.1f} MiB of PyTorch-allocated GPU memory. Head training peaked at {both.peak.max():.1f} MiB across both conditions. Training and validation averaged {folds.seconds.sum() / folds.epochs.sum():.3f} s per epoch with original labels and {other.seconds.sum() / other.epochs.sum():.3f} s with shuffled labels, excluding setup.
+The original-label average includes an unusually slow first epoch ({first:.2f} s).
+"""
+        cache_check = f"\n| Slice hashes, revision, finite float32 grids and resource logs | PASS | {features['created']} new grids, {len(dev) - features['created']} reused, {len(both)} fold logs |"
     plotting.fold_boxplot(
         {model: folds.validation.tolist(), "train_mean": folds.baseline.tolist()},
-        "T08_folds",
+        f"{task}_folds",
     )
     plotting.bland_altman(
         dev.LL.to_numpy(),
-        align(dev, ROOT / "original/predictions.csv"),
+        align(dev, root / "original/predictions.csv"),
         model,
-        "T08_agreement",
+        f"{task}_agreement",
     )
     curves = []
     for k in folds.fold:
-        log = pd.read_csv(ROOT / f"original/fold{k}/epochs.csv")
-        name = f"T08_curve_fold{k}"
+        log = pd.read_csv(root / f"original/fold{k}/epochs.csv")
+        name = f"{task}_curve_fold{k}"
         plotting.training_curves(
             log.train_mae.tolist(), log.val_mae.tolist(), model, name
         )
         curves.append(f"![Fold {k}](final/figures/{name}.png)")
-    names = ["T08_folds", "T08_agreement", *(f"T08_curve_fold{k}" for k in folds.fold)]
+    names = [
+        f"{task}_folds",
+        f"{task}_agreement",
+        *(f"{task}_curve_fold{k}" for k in folds.fold),
+    ]
     for name in names:
         for suffix, signature in [("png", b"\x89PNG"), ("pdf", b"%PDF")]:
             assert (
@@ -170,12 +223,22 @@ def main() -> None:
     gap = folds.validation - folds.train
     join = "\n".join
     gallery = join(f"### Fold {k}\n\n{curve}\n" for k, curve in enumerate(curves))
-    report = f"""# ResNet-18 development results
+    interpretation = (
+        "The shuffled model performed worse than the training mean."
+        if delta["ci"][0] > 0
+        else "The paired interval includes zero, so there is no clear difference."
+    )
+    if not frozen and delta["ci"][0] <= 0 and delta["value"] < 0:
+        interpretation = (
+            "The apparent advantage is uncertain. The paired interval includes zero, "
+            "and selecting checkpoints on validation error can favour the model even with random labels."
+        )
+    report = f"""# {title} development results
 
 Across {len(dev)} patients, the model missed the reference angle by {real["model"]["mae"]["value"]:.1f}° on average, compared with {real["train_mean"]["mae"]["value"]:.1f}° for the training mean.
 Validation error exceeded training error in {sum(gap > 0)} of {len(folds)} folds, suggesting overfitting.
 These estimates may be optimistic because each validation fold also determined when to stop training.
-
+{resources}
 ## Best checkpoints
 
 Mean absolute error (MAE) is in degrees. Training errors use unaugmented images at the selected checkpoint. The last row weights folds equally.
@@ -184,29 +247,29 @@ Mean absolute error (MAE) is in degrees. Training errors use unaugmented images 
 |---|---:|---:|---:|---:|---:|
 {join(table)}
 
-![Fold errors](final/figures/T08_folds.png)
+![Fold errors](final/figures/{task}_folds.png)
 
 ## Out-of-fold predictions
 
 Each patient contributes once. Brackets give {CONFIDENCE:.0%} intervals from {RESAMPLES} patient-group bootstrap samples of the saved predictions. Errors are predictions minus references in degrees. Correlation is unitless.
 
-| Measure | ResNet-18 | Training mean |
+| Measure | {title} | Training mean |
 |---|---:|---:|
 {join(metrics)}
 
-![Agreement](final/figures/T08_agreement.png)
+![Agreement](final/figures/{task}_agreement.png)
 
 ## Shuffled labels
 
-After shuffling angles across patients, MAE was {interval(shuffled["model"]["mae"])}° versus {interval(shuffled["train_mean"]["mae"])}° for the corresponding training mean. The apparent advantage is uncertain. The paired interval includes zero, and selecting checkpoints on validation error can favour the model even with random labels.
+After shuffling angles across patients, MAE was {interval(shuffled["model"]["mae"])}° versus {interval(shuffled["train_mean"]["mae"])}° for the corresponding training mean. {interpretation}
 
 ## Training curves
 
-Training curves use augmented batches during updates. Validation curves use the held-out fold after each epoch.
+Training curves use {batches} during updates. Validation curves use the held-out fold after each epoch.
 
 {gallery}
 
-Regenerate with `uv run python -m lordosis.cv_report` after saving the test results with `uv run pytest -q -o junit_family=legacy --junitxml=runs/t08_tests.xml`.
+Regenerate with `{command}` after saving the test results with `uv run pytest -q -o junit_family=legacy --junitxml=runs/{tests}`.
 
 ## Verification
 
@@ -219,10 +282,10 @@ Regenerate with `uv run python -m lordosis.cv_report` after saving the test resu
 | Seeded permutation and leakage alarm | PASS | Shuffled minus baseline MAE {interval(delta)}°, upper bound at or above zero |
 | Overfitting comparison | PASS | Mean validation minus clean training MAE {gap.mean():.1f}° |
 | Paired OOF comparison | PASS | Model minus baseline MAE {interval(real["mae_minus_train_mean"])}° |
-| Automated tests | PASS | {suite.get("tests")} passed |
+| Automated tests | PASS | {suite.get("tests")} passed |{cache_check}
 | Figure exports | PASS | {len(names)} PNG and PDF pairs |
 """
-    (PROJECT_ROOT / "reports/T08_resnet_cv.md").write_text(report, encoding="utf-8")
+    (PROJECT_ROOT / "reports" / filename).write_text(report, encoding="utf-8")
 
 
 if __name__ == "__main__":

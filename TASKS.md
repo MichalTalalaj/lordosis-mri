@@ -171,7 +171,7 @@ Status: done
 ---
  
 ## T09 — DINOv2 ViT-B/14, frozen
-Status: todo
+Status: done
 **Do:** Hugging Face `facebook/dinov2-base`, frozen. Feed 518 × 518 tensors directly (**don't use the default image processor**, which crops to 224). Patch tokens `last_hidden_state[:, 1:]` → 37 × 37 × 768 (CLS token discarded). Head: Conv3×3 768→256 + BN + ReLU → Conv3×3 256→128 stride 2 + BN + ReLU → global average pool → dropout → Linear → 1.
 Because the backbone is frozen, **cache the patch features once per image (no augmentation)** to make CV and tuning fast. State in the report that this model is trained without augmentation, and why.
 **Same CV protocol, sanity checks and report structure as T08** → `reports/T09_dino_frozen_cv.md`, plus VRAM use and time per epoch.
@@ -179,7 +179,8 @@ Because the backbone is frozen, **cache the patch features once per image (no au
 - Implemented the frozen backbone, slice- and revision-specific float32 cache and convolutional head in the shared CV engine. Used the PyTorch default dropout probability of 0.5. Only head parameters enter AdamW and checkpoints. No augmentation because each image has one fixed grid.
 - Used cmd.exe with T03 settings plus `HF_HOME=%CD%\cache\hf`, `HF_HUB_DISABLE_XET=1` and `HF_HUB_DOWNLOAD_TIMEOUT=90` after Xet failed. Ran `uv run python -m lordosis.cv --config configs/dino_frozen.yaml --smoke --restart` twice. First pass created 21 grids (392.3 MiB peak allocated during extraction, summary copied to `runs/t09_first.json`). Second pass reused all 21. Checked saved memberships, training scales and restored validation MAEs for both conditions, each with 16 training and 5 validation images and 2 optimizer updates.
 - Ran `uv run ruff check tests/test_dino.py --unsafe-fixes --fix` for two dictionary literals, `uv run ruff format .`, `uv run ruff check --fix .`, `uv run pytest -q -o junit_family=legacy --junitxml=runs/t09_tests.xml` (64 passed), `git diff --check` and `git status --short -uall`.
-- Pending pipeline run `uv run python -m lordosis.cv --config configs/dino_frozen.yaml`. Verify full results and extend the report generator for T09 after the run.
+- Pipeline ran `uv run python -m lordosis.cv --config configs/dino_frozen.yaml` in 47.1 s. Compared all 233 epoch records in `runs/logs/T09_cv_20261217_205455.log` with the CSVs. All matched despite PowerShell printing NativeCommandError alongside weight-loading progress. Verified 10 checkpoints and 92 grids (71 created, 21 reused). Peak allocation was 392.3 MiB during extraction and 206.5 MiB during head training. Original-label epochs averaged 0.185 s including a 13.76 s first epoch.
+- Extended the CV report generator and ran `uv run python -m lordosis.cv_report --model dino_frozen` twice, adding context for rounding and timing. Repeated the pytest, Ruff format/check and git checks above. Generated 7 PNG/PDF pairs. OOF MAE was 5.8° versus 6.9° across 92 patients. The paired interval barely excluded zero before rounding. The mean validation gap was 3.3°. Shuffled MAE was 7.7° versus 7.0°, with no leakage alarm.
  
 ---
  
