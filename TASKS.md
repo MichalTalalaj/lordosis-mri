@@ -115,7 +115,7 @@ Status: done
 ---
  
 ## T06 — Preprocessing and Dataset (light augmentation)
-Status: todo
+Status: blocked
 **Do:**
 - Take `slice_idx` from the final dataset. Resample in-plane to isotropic 0.8 mm (bilinear). Pad/crop around the image centre to a fixed FOV of 280 × 280 mm (configurable). No mask-based cropping (masks aren't available to a model in practice).
 - Per-slice percentile clip (p0.5–p99.5) → [0, 1]. Cache as float16 `.npy` in `cache/slices/`.
@@ -123,10 +123,12 @@ Status: todo
 - **Augmentation: light, and training folds only.** Config `augment: none | light`, default `light`: brightness/contrast ±10%, gamma 0.9–1.1, translation ±3%, isotropic scale 0.95–1.05. **No rotation, flips, shear, elastic deformation, anisotropic scaling or random cropping.**
 - Save a grid of 16 augmented training samples to `reports/final/figures/mri/T06_augmentation.png`.
 **Checks:**
-- Visibility: for every development volume, 20 random light augmentations are applied to the image and its mask together, and **all L1 and S1 pixels must stay inside the frame**. Report the % passing; it must be 100%, otherwise reduce translation/scale and say so.
+- Visibility: for every development volume, 20 random light augmentations are applied to the image and its mask together, and **all L1 pixels and all S1 superior-endplate pixels (the points used for the S1 fit in T03) must stay inside the frame** (team decision 17 Dec 2026: the rest of the sacrum may be cut off, as in T03; keep the 280 mm FOV). Report the % passing; it must be 100%, otherwise reduce translation/scale and say so.
 - Shapes/dtypes correct; no augmentation on validation/test; a synthetic two-endplate image keeps its angle (±1°) through resampling + augmentation.
 **Report [TRIPOD 7, 9a, 9b, 12b]:** predictor definition (one mid-sagittal T2 slice, how it is chosen, resampling, FOV, intensity scaling, 3-channel replication), the augmentation settings, and the reason they're light.
 **Notes:**
+- Added a [visibility preflight](reports/T06_preprocessing.md). Only 89/92 development volumes fit before augmentation. The centred crop loses S1 pixels in P011, P054 and P132 even at identity. Reducing augmentation cannot recover them. Awaiting a team decision on a larger fixed FOV (proposed 336 mm). Preprocessing, Dataset, grid and augmentation checks remain pending.
+- Used cmd.exe with T03 cache settings. Ran `uv run ruff check --fix --unsafe-fixes src/lordosis/preprocess_audit.py`, `uv run ruff format .`, `uv run ruff check --fix .`, `uv run pytest -q --junitxml=runs/t06_tests.xml` (50 passed), and `uv run python -m lordosis.preprocess_audit --verify`. Regenerate from saved outputs with `uv run python -m lordosis.preprocess_audit`.
  
 ---
  
