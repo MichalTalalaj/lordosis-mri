@@ -123,6 +123,7 @@ class Measurement:
     max_height_ratio: float = np.nan
     internal_disc_levels: str = ""
     ll: float = np.nan
+    fit_pixels: dict[str, np.ndarray] = field(default_factory=dict)
 
 
 def check_lumbar_bones(
@@ -202,6 +203,7 @@ def measure(mask: np.ndarray, spacing: Spacing, cfg: dict) -> Measurement:
             return result
         # Only the points in the final fit count. Pixel centres on the frame have margin zero.
         points = np.rint(trimmed / spacing).astype(int)
+        result.fit_pixels[level] = points
         result.fit_margin_px[level] = int(
             np.minimum(points, np.array(mask.shape) - 1 - points).min()
         )

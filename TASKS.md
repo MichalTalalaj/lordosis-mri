@@ -115,7 +115,7 @@ Status: done
 ---
  
 ## T06 — Preprocessing and Dataset (light augmentation)
-Status: blocked
+Status: done
 **Do:**
 - Take `slice_idx` from the final dataset. Resample in-plane to isotropic 0.8 mm (bilinear). Pad/crop around the image centre to a fixed FOV of 280 × 280 mm (configurable). No mask-based cropping (masks aren't available to a model in practice).
 - Per-slice percentile clip (p0.5–p99.5) → [0, 1]. Cache as float16 `.npy` in `cache/slices/`.
@@ -127,7 +127,10 @@ Status: blocked
 - Shapes/dtypes correct; no augmentation on validation/test; a synthetic two-endplate image keeps its angle (±1°) through resampling + augmentation.
 **Report [TRIPOD 7, 9a, 9b, 12b]:** predictor definition (one mid-sagittal T2 slice, how it is chosen, resampling, FOV, intensity scaling, 3-channel replication), the augmentation settings, and the reason they're light.
 **Notes:**
-- Added a [visibility preflight](reports/T06_preprocessing.md). Only 89/92 development volumes fit before augmentation. The centred crop loses S1 pixels in P011, P054 and P132 even at identity. Reducing augmentation cannot recover them. Awaiting a team decision on a larger fixed FOV (proposed 336 mm). Preprocessing, Dataset, grid and augmentation checks remain pending.
+- Completed [preprocessing and visibility verification](reports/T06_preprocessing.md), float16 development cache, fold-aware LordosisDataset and private PNG/PDF grid. The team resolved the earlier whole-sacrum preflight below by specifying the fitted S1 points. T03 now exposes its existing fit pixels for QC. All 92 reference angles reproduced without changes to the fit.
+- All 1,840 paired draws passed on 92 development slices. Kept 280 mm and the full light settings. Minimum observed clearance was 12.19 mm and maximum synthetic angle error was 0.029°. Test behaviour used synthetic fixtures only.
+- Used cmd.exe and the T03 cache settings below. Ran `uv run ruff check --fix --unsafe-fixes --select C408 src/lordosis/preprocess_audit.py tests/test_preprocess.py`, `uv run ruff format .`, `uv run ruff check --fix .`, `uv run pytest -q -o junit_family=legacy --junitxml=runs/t06_tests.xml` (55 passed), then `uv run python -m lordosis.preprocess_audit --verify`. Rebuild report and grid with `uv run python -m lordosis.preprocess_audit`.
+- Earlier whole-sacrum preflight showed clipping in P011, P054 and P132. Lower sacral clipping is allowed under the updated check.
 - Used cmd.exe with T03 cache settings. Ran `uv run ruff check --fix --unsafe-fixes src/lordosis/preprocess_audit.py`, `uv run ruff format .`, `uv run ruff check --fix .`, `uv run pytest -q --junitxml=runs/t06_tests.xml` (50 passed), and `uv run python -m lordosis.preprocess_audit --verify`. Regenerate from saved outputs with `uv run python -m lordosis.preprocess_audit`.
  
 ---

@@ -29,6 +29,24 @@ STYLE = {
 COLORS = ("#56B4E9", "#E69F00", "#009E73")
 
 
+def augmentation_grid(samples: dict[str, np.ndarray]) -> None:
+    """Display augmented development slices before channel normalisation."""
+    (FIGURES / "mri").mkdir(parents=True, exist_ok=True)
+    with mpl.rc_context(STYLE):
+        fig = Figure(figsize=(11, 12), layout="constrained")
+        for ax, (alias, image) in zip(
+            fig.subplots(4, 4).flat, samples.items(), strict=True
+        ):
+            ax.imshow(image, cmap="gray", vmin=0, vmax=1)
+            ax.set_title(alias)
+            ax.set_axis_off()
+        publish(
+            fig,
+            "mri/T06_augmentation",
+            "Light augmentation on training slices before ImageNet normalisation. Private slide material.",
+        )
+
+
 def overlay(
     ax: mpl.axes.Axes, result: Measurement, length: float, private: bool
 ) -> None:
