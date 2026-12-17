@@ -25,4 +25,4 @@ The curve angle (LL) is the sacral tilt minus the upper lumbar tilt. A negative 
 | Rotation +15° change in LL | PASS | 0.0° ≤ 1.0° |
 | Rotation -15° maximum tilt or LL error | PASS | 0.2° ≤ 1.0° |
 | Rotation -15° change in LL | PASS | 0.1° ≤ 1.0° |
-| Full pytest suite including contact, fallback, trimming, RMS and invalid inputs | PASS | 16 passed |
+| Full pytest suite including contact, fallback, trimming, RMS and invalid inputs | PASS | 42 passed |

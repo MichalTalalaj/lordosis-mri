@@ -46,7 +46,7 @@ Status: done
 ---
  
 ## T02 — Geometry utilities and tests
-Status: todo
+Status: done
 **Do (`geometry.py`):** pixel → mm conversion; total-least-squares (PCA) line fit in mm; endplate tilt and the signed LL formula from AGENTS.md; boundary pixels of component A touching component B (dilation by k px), with a fallback to A's superior boundary; trimming to the central 80% of the endplate.
 **Tests (synthetic masks):**
 - Known tilts recovered within 1° (e.g. L1 −5°, S1 +40° → LL 45°).
@@ -56,6 +56,10 @@ Status: todo
 - Rotating the whole synthetic image by ±15° leaves LL unchanged within 1°.
 **Checks:** all tests pass; the report shows a table of synthetic cases (true vs recovered).
 **Notes:**
+- Verified the existing mm conversion, PCA line fit, signed tilts and LL, contact radius, superior fallback and central trimming. No geometry or test changes were needed. The [synthetic report](reports/T02_geometry.md) retained the same measurements and updated the full suite count from 16 to 42 passed.
+- All 6 synthetic cases passed. Reference and unequal spacing both recovered 45.0°, kyphosis gave −30.0°, and jagged edges gave 44.9°. Maximum LL error was 0.2° and maximum change after rotation was 0.1°.
+- Used cmd.exe with the T01 cache and UTF-8 settings after PowerShell registry and default uv cache access errors. Ran `uv run ruff format .`, `uv run ruff check --fix .`, `uv run pytest` and `uv run python -m lordosis.geometry_report --verify`.
+- Ran `copy /y reports\T02_geometry.md runs\t02_compare.md`, regenerated from saved JSON with `uv run python -m lordosis.geometry_report` and confirmed identical bytes with `fc /b reports\T02_geometry.md runs\t02_compare.md`. Checked `git status --short -uall`.
  
 ---
  
