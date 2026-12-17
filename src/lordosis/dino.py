@@ -1,4 +1,4 @@
-"""Frozen DINOv2 patch extraction and spatial regression head."""
+"""DINOv2 patch extraction and spatial regression head."""
 
 from hashlib import sha256
 from pathlib import Path
@@ -43,6 +43,31 @@ def patches(backbone: nn.Module, images: torch.Tensor) -> torch.Tensor:
     return tokens.transpose(1, 2).reshape(len(images), *SHAPE).contiguous()
 
 
+def pretrained(cfg: dict) -> nn.Module:
+    """Load the pinned ViT from the shared model cache."""
+    from transformers import Dinov2Model
+
+    return Dinov2Model.from_pretrained(
+        "facebook/dinov2-base",
+        revision=cfg["revision"],
+        cache_dir=str(CACHE / "hf/hub"),
+    )
+
+
+class FineTuned(nn.Module):
+    """Compute patches on each forward pass and adapt the final two blocks."""
+
+    def __init__(self, cfg: dict) -> None:
+        super().__init__()
+        self.backbone = pretrained(cfg).requires_grad_(False)
+        self.backbone.encoder.layer[-2:].requires_grad_(True)
+        self.backbone.layernorm.requires_grad_(True)
+        self.fc = head(cfg["dropout"])
+
+    def forward(self, images: torch.Tensor) -> torch.Tensor:
+        return self.fc(patches(self.backbone, images))
+
+
 def feature_path(alias: str, cfg: dict) -> Path:
     """Invalidate features when the slice or pretrained revision changes."""
     digest = sha256((SLICES / f"{alias}.npy").read_bytes()).hexdigest()
@@ -74,18 +99,7 @@ def prepare(rows: pd.DataFrame, cfg: dict) -> dict:
         path = feature_path(alias, cfg)
         if not path.exists():
             if backbone is None:
-                from transformers import Dinov2Model
-
-                backbone = (
-                    Dinov2Model.from_pretrained(
-                        "facebook/dinov2-base",
-                        revision=cfg["revision"],
-                        cache_dir=str(CACHE / "hf/hub"),
-                    )
-                    .requires_grad_(False)
-                    .eval()
-                    .cuda()
-                )
+                backbone = pretrained(cfg).requires_grad_(False).eval().cuda()
             image = model_input(np.load(SLICES / f"{alias}.npy"), cfg["size"])
             grid = patches(backbone, image[None].cuda())[0].cpu().numpy()
             path.parent.mkdir(parents=True, exist_ok=True)

@@ -24,13 +24,20 @@ def build_model(cfg: dict) -> tuple[nn.Module, torch.optim.Optimizer]:
         return model, torch.optim.AdamW(
             model.parameters(), lr=cfg["head_lr"], weight_decay=cfg["weight_decay"]
         )
-    if cfg["model"] != "resnet18":
+    if cfg["model"] == "dino_ft2":
+        model = dino.FineTuned(cfg)
+    elif cfg["model"] == "resnet18":
+        torch.hub.set_dir(str(PROJECT_ROOT / "cache/torch"))
+        model = resnet18(weights=ResNet18_Weights.DEFAULT)
+        model.fc = nn.Linear(model.fc.in_features, 1)
+    else:
         raise ValueError("Unknown model")
-    torch.hub.set_dir(str(PROJECT_ROOT / "cache/torch"))
-    model = resnet18(weights=ResNet18_Weights.DEFAULT)
-    model.fc = nn.Linear(model.fc.in_features, 1)
     model.cuda()
-    backbone = [p for name, p in model.named_parameters() if not name.startswith("fc.")]
+    backbone = [
+        p
+        for name, p in model.named_parameters()
+        if p.requires_grad and not name.startswith("fc.")
+    ]
     optimizer = torch.optim.AdamW(
         [
             {"params": backbone, "lr": cfg["backbone_lr"]},
@@ -83,7 +90,7 @@ def fit_fold(
     torch.manual_seed(seed)
     mean, sd = target_scale(train)
     frozen = cfg["model"] == "dino_frozen"
-    if frozen:
+    if cfg["model"].startswith("dino_"):
         torch.cuda.reset_peak_memory_stats()
     model, optimizer = build_model(cfg)
     epochs = cfg["epochs"]
@@ -190,7 +197,11 @@ def fit_fold(
     )
     clean_train.to_csv(folder / "train.csv", index=False)
     return {
-        **({"peak_mib": torch.cuda.max_memory_allocated() / 2**20} if frozen else {}),
+        **(
+            {"peak_mib": torch.cuda.max_memory_allocated() / 2**20}
+            if cfg["model"].startswith("dino_")
+            else {}
+        ),
         "seed": seed,
         "mean": mean,
         "sd": sd,

@@ -10,6 +10,35 @@ import torch
 from lordosis import dino
 
 
+def test_finetune_optimizer(monkeypatch) -> None:
+    """Only the final two blocks, output norm and head may update."""
+    import yaml
+    from torch import nn
+
+    from lordosis.config import PROJECT_ROOT
+    from lordosis.train import build_model
+
+    backbone = nn.Module()
+    backbone.embeddings = nn.Linear(2, 2)
+    backbone.encoder = nn.Module()
+    backbone.encoder.layer = nn.ModuleList(nn.Linear(2, 2) for _ in range(12))
+    backbone.layernorm = nn.LayerNorm(2)
+    monkeypatch.setattr(dino, "pretrained", lambda cfg: backbone)
+    monkeypatch.setattr(nn.Module, "cuda", lambda self: self)
+    cfg = yaml.safe_load((PROJECT_ROOT / "configs/dino_ft2.yaml").read_text())
+    model, opt = build_model(cfg)
+    body, head = opt.param_groups
+    assert (body["lr"], head["lr"]) == (1e-5, 1e-3)
+    expected = set(backbone.encoder.layer[10:].parameters()) | set(
+        backbone.layernorm.parameters()
+    )
+    assert set(body["params"]) == expected
+    assert set(head["params"]) == set(model.fc.parameters())
+    assert {p for p in model.parameters() if p.requires_grad} == expected | set(
+        model.fc.parameters()
+    )
+
+
 def test_grid_and_head() -> None:
     def fake(pixel_values):
         tokens = torch.arange(1370.0).view(1, -1, 1).expand(1, -1, 768)

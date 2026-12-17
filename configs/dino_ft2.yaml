@@ -1,0 +1,14 @@
+model: dino_ft2
+revision: f9e44c814b77203eaa57a6bdbbd535f21ede1415
+seed: 42
+size: 518
+augment: light
+batch_size: 16
+num_workers: 0
+backbone_lr: 0.00001
+dropout: 0.5
+head_lr: 0.001
+weight_decay: 0.0001
+epochs: 60
+patience: 12
+amp: true

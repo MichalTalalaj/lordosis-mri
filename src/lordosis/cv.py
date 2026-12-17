@@ -70,7 +70,7 @@ def run_cv(
         },
         "development": dev[["alias", "fold", "subject_group", "LL"]].to_dict("records"),
     }
-    if cfg.get("model") == "dino_frozen":
+    if cfg.get("model") in ("dino_frozen", "dino_ft2"):
         metadata["versions"]["transformers"] = version("transformers")
     info = root / "run.json"
     if info.exists() and not restart and json.loads(info.read_text()) != metadata:
@@ -130,7 +130,7 @@ def main() -> None:
     (root / "DONE").unlink(missing_ok=True)
     start = perf_counter()
     extra = {}
-    task = "T08"
+    task = "T10" if cfg["model"] == "dino_ft2" else "T08"
     if cfg["model"] == "dino_frozen":
         from lordosis.dino import prepare
 

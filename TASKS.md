@@ -189,6 +189,9 @@ Status: todo
 **Do:** same model as T09, but the last 2 transformer blocks (+ final layer norm) are trainable (lr 1e-5), head lr 1e-3, light augmentation, on-the-fly (no feature cache). Gradient checkpointing if VRAM requires it.
 **Same CV protocol, sanity checks and report structure as T08** → `reports/T10_dino_ft2_cv.md`.
 **Notes:**
+- Added on-the-fly fine-tuning, optimizer coverage tests and checkpoint verification in the shared CV report. Kept T09's pinned revision and dropout. Batch 16 fit without gradient checkpointing.
+- Used cmd.exe with the T03 settings and `HF_HOME=%CD%\cache\hf`. Ran `uv run python -m lordosis.cv --config configs/dino_ft2.yaml --smoke --restart`. Both conditions used 16 training and 5 validation images and completed 2 updates each. Peak GPU allocation was 2205.0 MiB. Checked saved memberships, training scales and restored MAEs. All 38 trainable backbone tensors changed in each checkpoint and every frozen tensor matched the pretrained weights.
+- Ran `uv run ruff format .`, `uv run ruff check --fix .`, `uv run pytest -q -o junit_family=legacy --junitxml=runs/t10_tests.xml` (65 passed), `git diff --check` and `git status --short -uall`. Pending full run `uv run python -m lordosis.cv --config configs/dino_ft2.yaml`, then `uv run python -m lordosis.cv_report --model dino_ft2`.
  
 ---
  

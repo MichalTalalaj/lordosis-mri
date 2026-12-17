@@ -33,6 +33,8 @@ def audit(dev: pd.DataFrame, mode: str, summary: dict) -> tuple[dict, pd.DataFra
         "records"
     )
     pooled = pd.read_csv(root / "predictions.csv")
+    if cfg["model"] == "dino_ft2":
+        initial = dino.FineTuned(cfg).backbone
     rows = []
     for k in sorted(dev.fold.astype(int).unique()):
         train, val = partition(dev, k, False)
@@ -52,6 +54,13 @@ def audit(dev: pd.DataFrame, mode: str, summary: dict) -> tuple[dict, pd.DataFra
         )
         if cfg["model"] == "dino_frozen":
             dino.head(cfg["dropout"]).load_state_dict(checkpoint["model"])
+            assert history.seconds.gt(0).all() and result["peak_mib"] > 0
+        elif cfg["model"] == "dino_ft2":
+            state = checkpoint["model"]
+            for name, param in initial.named_parameters():
+                assert torch.equal(param, state["backbone." + name]) == (
+                    not param.requires_grad
+                ), name
             assert history.seconds.gt(0).all() and result["peak_mib"] > 0
         else:
             assert checkpoint["model"]["fc.weight"].shape == (1, 512)
@@ -108,13 +117,15 @@ def main() -> None:
     """Build the report only after the saved evidence passes the checks."""
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        "--model", choices=["resnet18", "dino_frozen"], default="resnet18"
+        "--model", choices=["resnet18", "dino_frozen", "dino_ft2"], default="resnet18"
     )
     model = parser.parse_args().model
     frozen = model == "dino_frozen"
-    task = "T09" if frozen else "T08"
-    title = "Frozen DINOv2 ViT-B/14" if frozen else "ResNet-18"
-    filename = "T09_dino_frozen_cv.md" if frozen else "T08_resnet_cv.md"
+    task, title, filename = {
+        "resnet18": ("T08", "ResNet-18", "T08_resnet_cv.md"),
+        "dino_frozen": ("T09", "Frozen DINOv2 ViT-B/14", "T09_dino_frozen_cv.md"),
+        "dino_ft2": ("T10", "Fine-tuned DINOv2 ViT-B/14", "T10_dino_ft2_cv.md"),
+    }[model]
     root = RUNS / model
     assert (root / "DONE").is_file()
     summary = read(root / "summary.json")
@@ -135,6 +146,22 @@ def main() -> None:
     resources = cache_check = ""
     batches = "augmented batches"
     command = "uv run python -m lordosis.cv_report"
+    if model == "dino_ft2":
+        command += f" --model {model}"
+        assert (
+            cfg["augment"] == "light"
+            and cfg["size"] == 518
+            and "features" not in summary
+        )
+        both = pd.concat([folds, other])
+        resources = f"""
+## Fine-tuning and GPU use
+
+We applied light augmentation during training and computed fresh patch features from each {cfg["size"]} × {cfg["size"]} image. We trained the last two transformer blocks and final layer norm at an initial learning rate of {cfg["backbone_lr"]:g} and the convolutional head at {cfg["head_lr"]:g}.
+
+Peak PyTorch GPU allocation was {both.peak.max():.1f} MiB. Training and validation averaged {folds.seconds.sum() / folds.epochs.sum():.3f} s per epoch with original labels and {other.seconds.sum() / other.epochs.sum():.3f} s with shuffled labels, excluding setup.
+"""
+        cache_check = f"\n| Pretrained weights and resource logs | PASS | Frozen parameters unchanged and fine-tuned layers updated in {len(both)} checkpoints |"
     if frozen:
         command += f" --model {model}"
         batches = "cached features without augmentation"
