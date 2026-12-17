@@ -200,6 +200,7 @@ Status: todo
 **Do:**
 - `tune.py`: an Optuna study per model. **Objective = mean 5-fold CV validation MAE on the development set.** TPE sampler (seed 42) + median pruner, SQLite storage in `runs/optuna/` so it can resume.
 - Budgets (configurable): ResNet 25 trials, DINO-frozen 100 trials (cached features), DINO-ft2 6 trials, each also capped by `--timeout-hours` (default 4 per model); stops at whichever comes first. More trials can be added later by resuming the same study.
+- Before tuning, profile one epoch of ResNet and DINO-ft2: time waiting for data vs GPU compute, and GPU utilisation (nvidia-smi). If data loading dominates, speed it up without changing results: DataLoader num_workers 2–4 with persistent workers (keep the `__main__` guard), pin_memory, and/or cache slices already resized to each model's input size. Augmentation settings must stay identical. Report seconds per epoch before and after.
 - DINO-frozen also searches which backbone features to use: last layer, 4th-from-last, 8th-from-last, or the mean of the last 4 layers (team decision 17 Dec 2026). Cache each option once (patch tokens only, CLS dropped) and report the best layer and the CV MAE for each option in `reports/T11_tuning.md`.
 - Small search spaces only: learning rate(s), weight decay, dropout, head width (DINO), loss (SmoothL1 beta / MSE), batch size. Augmentation is **not** tuned (fixed light).
 - Write the best config for each model to `configs/final/<model>.yaml` and rerun CV with it to produce final OOF predictions.
