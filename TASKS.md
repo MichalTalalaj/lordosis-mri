@@ -9,7 +9,7 @@ TRIPOD+AI item numbers are given as [TRIPOD x] so T14 knows where each output be
 ---
  
 ## T00 — Scaffold and environment
-Status: todo
+Status: done
 **Context:** the repo already has `AGENTS.md`, `TASKS.md`, `DATASET_REPORT.md` and a starter `.gitignore`. Extend the `.gitignore`, don't replace it.
 **Do:**
 - `pyproject.toml` (package `lordosis`, src layout). Deps: torch, torchvision, numpy, scipy, scikit-image, scikit-learn, nibabel, pydicom, pandas, matplotlib, pyyaml, transformers, optuna, tqdm; dev: pytest, ruff. PyTorch CUDA 12.8+ index (Windows).
@@ -19,6 +19,10 @@ Status: todo
 - README: setup on Windows with uv (PowerShell commands), how to set `LORDOSIS_DATA_ROOT`, how to run tests.
 **Checks:** `uv run python -m lordosis.env_check` shows the GPU and the data root; `uv run pytest` passes; `git status` lists no data files.
 **Notes:**
+- Verified the existing Windows uv scaffold, CUDA wheel sources, ignore rules, README and environment/YAML configuration. Added a reproducible [environment report](reports/T00_environment.md) backed by ignored `cache/env_check.json`.
+- Default user cache and temporary directories denied access. Used session settings `UV_CACHE_DIR=.uv-cache` and `TMPDIR` set to the absolute path of the repository’s `cache/` directory.
+- Ran `uv run python -m lordosis.env_check`, `uv run pytest`, `uv run ruff format .`, `uv run ruff check --fix .`, `uv run python -m lordosis.env_report` and `git status --short -uall`.
+- NVIDIA GeForce RTX 5070, CUDA 12.8, available: True. 173 subject folders. Tests: 41 passed.
  
 ---
  
