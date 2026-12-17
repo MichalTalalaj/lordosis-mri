@@ -136,7 +136,7 @@ Status: done
 ---
  
 ## T07 — Metrics, plotting style and evaluation tools
-Status: todo
+Status: done
 **Do:**
 - `metrics.py`: MAE, RMSE, bias, SD of diff, LoA, Pearson r; bootstrap 95% CIs resampled by subject group (2000 resamples, seed 42); paired bootstrap for the MAE difference between two models.
 - `plotting.py`: the single style from AGENTS.md, a fixed model→colour map, and helpers: Bland–Altman, predicted vs reference scatter with identity line, residual vs reference LL, CV fold boxplot, training curves, flow diagram, characteristics histogram.
@@ -144,6 +144,10 @@ Status: todo
 - Train-mean baseline: out-of-fold predictions on the development set.
 **Checks:** metrics tests against hand-computed toy numbers; a bootstrap CI test on a known distribution; the test-lock logic is unit-tested (refuses a second use without `--force`).
 **Notes:**
+- Added regression metrics, patient-group percentile intervals, paired MAE differences (first minus second), development evaluation, shared plot helpers and a Windows-locked test-use logger. Tested access controls with a temporary log only. Final inference remains T12.
+- Run `uv run python -m lordosis.evaluate` for the baseline in `runs/T07/`. For a model, pass `--predictions runs/resnet18/predictions.csv --model resnet18` (example). Supply alias, fold and pred in degrees for every development volume. References and groups come from the frozen development cohort. Model keys also include dino_frozen and dino_ft2.
+- Used cmd.exe with the T03 cache settings after PowerShell registry access failed. Ran `uv run ruff check --fix --unsafe-fixes --select C408 tests/test_metrics.py`, `uv run ruff format .`, `uv run ruff check --fix .`, `uv run pytest -q -o junit_family=legacy --junitxml=runs/t07_tests.xml` (60 passed). Rebuild `reports/T07_metrics.md` from saved results with `uv run python -m lordosis.metrics_report`.
+- All 92 out-of-fold predictions matched independently calculated training means across 5 folds. MAE 6.9° (95% CI 5.8° to 8.0°, 2000 group draws, seed 42). Within-fold correlation is undefined for a constant predictor. Pooled r of -0.09 reflects fold differences.
  
 ---
  

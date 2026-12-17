@@ -15,6 +15,7 @@ from skimage.measure import find_contours
 
 from lordosis.geometry import Spacing, pixels_to_mm
 from lordosis.labels import Measurement, measure
+from lordosis.metrics import metrics
 
 FINAL = PROJECT_ROOT / "reports/final"
 FIGURES = FINAL / "figures"
@@ -248,13 +249,14 @@ def ground_truth_figures(angles: np.ndarray, cfg: dict) -> None:
         )
 
 
-def split_figures(
+def flow_diagram(
     flow: list[tuple[str, int, str]],
     folds: dict[str, int],
-    dev: np.ndarray,
-    test: np.ndarray,
+    n_dev: int,
+    n_test: int,
+    name: str = "T05_flow",
 ) -> None:
-    """Draw sequential exclusions and compare angles on a common percentage scale."""
+    """Draw sequential exclusions and the final allocation from aggregate counts."""
     with mpl.rc_context(STYLE):
         fig = Figure(figsize=(10, 9))
         ax = fig.add_subplot()
@@ -291,7 +293,7 @@ def split_figures(
                     va="center",
                     fontsize=11,
                 )
-        for x, label, n in [(0.24, "Development", len(dev)), (0.72, "Test", len(test))]:
+        for x, label, n in [(0.24, "Development", n_dev), (0.72, "Test", n_test)]:
             ax.annotate("", (x, -0.85), (0.35, -0.2), arrowprops={"arrowstyle": "->"})
             box(x, -1.08, f"{label}  ·  {n}")
         ax.text(0.65, -0.35, "Grouped split · no exclusions", ha="center")
@@ -304,10 +306,20 @@ def split_figures(
         )
         publish(
             fig,
-            "T05_flow",
+            name,
             "Volumes retained at each stage. Geometry exclusions use the first recorded flag per volume.",
         )
 
+
+def split_figures(
+    flow: list[tuple[str, int, str]],
+    folds: dict[str, int],
+    dev: np.ndarray,
+    test: np.ndarray,
+) -> None:
+    """Draw sequential exclusions and compare angles on a common percentage scale."""
+    flow_diagram(flow, folds, len(dev), len(test))
+    with mpl.rc_context(STYLE):
         fig = Figure(figsize=(8, 4.6), layout="constrained")
         ax = fig.subplots()
         bins = np.histogram_bin_edges(np.concatenate([dev, test]), bins="auto")
@@ -332,3 +344,117 @@ def split_figures(
             "T05_angles",
             "Reference angles by split, with identical bins and percentages calculated separately for each set.",
         )
+
+
+MODEL_COLORS = {
+    "train_mean": "#595959",
+    "resnet18": "#0072B2",
+    "dino_frozen": "#D55E00",
+    "dino_ft2": "#009E73",
+}
+REFERENCE = "Reference LL (degrees)"
+ERROR = "Predicted − reference LL (degrees)"
+
+
+@mpl.rc_context(STYLE)
+def bland_altman(ref: np.ndarray, pred: np.ndarray, model: str, name: str) -> None:
+    """Show signed errors against pair means with sample agreement limits."""
+    fig = Figure(figsize=(8, 5), layout="constrained")
+    ax = fig.subplots()
+    ax.scatter((ref + pred) / 2, pred - ref, color=MODEL_COLORS[model], alpha=0.7)
+    stats = metrics(ref, pred)
+    for key, label in (("loa_high", "Upper"), ("bias", "Bias"), ("loa_low", "Lower")):
+        value = stats[key]
+        ax.axhline(
+            value,
+            color="#20354A",
+            ls="-" if key == "bias" else "--",
+            label=f"{label} {value:.1f}°",
+        )
+    ax.legend(loc="center left", bbox_to_anchor=(1, 0.5), frameon=False)
+    ax.set(
+        title=model, xlabel="Mean of predicted and reference LL (degrees)", ylabel=ERROR
+    )
+    publish(fig, name, f"{model} agreement. Dashed lines mark the limits of agreement.")
+
+
+@mpl.rc_context(STYLE)
+def reference_plot(
+    ref: np.ndarray, pred: np.ndarray, model: str, name: str, *, residual: bool = False
+) -> None:
+    """Compare predictions or residuals with the reference."""
+    fig = Figure(figsize=(6, 6), layout="constrained")
+    ax = fig.subplots()
+    ax.scatter(
+        ref, pred - ref if residual else pred, color=MODEL_COLORS[model], alpha=0.7
+    )
+    if residual:
+        ax.axhline(0, color="black", ls="--")
+        caption = (
+            "Signed errors by reference angle. Positive errors indicate overestimation."
+        )
+    else:
+        bounds = [min(ref.min(), pred.min()), max(ref.max(), pred.max())]
+        ax.plot(bounds, bounds, "k--")
+        ax.set_aspect("equal")
+        caption = (
+            "Predictions by reference angle. The diagonal marks perfect agreement."
+        )
+    ax.set(
+        title=model,
+        xlabel=REFERENCE,
+        ylabel=ERROR if residual else "Predicted LL (degrees)",
+    )
+    publish(fig, name, f"{model} · {caption}")
+
+
+@mpl.rc_context(STYLE)
+def fold_boxplot(scores: dict[str, list[float]], name: str) -> None:
+    """Compare distributions of fold MAEs."""
+    fig = Figure(figsize=(8, 5), layout="constrained")
+    ax = fig.subplots()
+    boxes = ax.boxplot(
+        list(scores.values()),
+        tick_labels=list(scores),
+        patch_artist=True,
+        medianprops={"color": "black"},
+    )
+    for (model, values), box in zip(scores.items(), boxes["boxes"], strict=True):
+        box.set_facecolor(MODEL_COLORS[model])
+        box.set_alpha(0.55)
+    ax.set_ylabel("Fold MAE (degrees)")
+    publish(
+        fig, name, "Mean absolute error across validation folds for each predictor."
+    )
+
+
+@mpl.rc_context(STYLE)
+def training_curves(
+    train: list[float], val: list[float], model: str, name: str
+) -> None:
+    """Plot epoch MAEs from a training log."""
+    fig = Figure(figsize=(7, 4.5), layout="constrained")
+    ax = fig.subplots()
+    for series, label, style in [(train, "Training", "--"), (val, "Validation", "-")]:
+        ax.plot(
+            range(1, len(series) + 1),
+            series,
+            style,
+            color=MODEL_COLORS[model],
+            label=label,
+        )
+    ax.xaxis.set_major_locator(mpl.ticker.MaxNLocator(integer=True))
+    ax.set(title=model, xlabel="Epoch", ylabel="MAE (degrees)")
+    ax.legend(frameon=False)
+    publish(fig, name, f"{model} training and validation error by epoch.")
+
+
+@mpl.rc_context(STYLE)
+def characteristics_histogram(values: np.ndarray, xlabel: str, name: str) -> None:
+    """Plot a numeric cohort characteristic labelled with its units."""
+    fig = Figure(figsize=(7, 4.5), layout="constrained")
+    ax = fig.subplots()
+    ax.hist(values, bins="auto", color="#0072B2", edgecolor="white")
+    ax.yaxis.set_major_locator(mpl.ticker.MaxNLocator(integer=True))
+    ax.set(xlabel=xlabel, ylabel="Volumes")
+    publish(fig, name, f"Distribution of {xlabel} across volumes.")
