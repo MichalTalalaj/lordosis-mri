@@ -27,7 +27,7 @@ Status: done
 ---
 
 ## T01 — Manifest, subject groups and metadata (data filtering, step 1)
-Status: todo
+Status: done
 **Outputs:** `cache/manifest.csv` (gitignored); `reports/T01_manifest.md`.
 **Columns:** alias, subject_folder, image_path, mask_path, shape, spacing_ap_mm, spacing_si_mm, spacing_lr_mm, n_slices, image_hash, duplicate_of, subject_group, age, sex, manufacturer, model, field_strength_T, study_year, weighting (T2 / unknown), usable, exclude_reason.
 **Rules:**
@@ -38,6 +38,10 @@ Status: todo
 **Report [TRIPOD 5a, 5b, 6b, 11, 20a]:** counts at each filtering step (folders → sagittal present → mask present → non-duplicate), every exclusion with its reason, study year range, missingness per metadata field, group sizes and why each merge happened.
 **Checks:** P036/P047 in one group; the alias mapping is stable on rerun; the counts add up at every step.
 **Notes:**
+- Built the sagittal manifest, alias-only report and synthetic tests. Ran `uv run python -m lordosis.manifest` twice after accepting year-only dates. `copy /y cache\manifest.csv cache\manifest_compare.csv` between runs and `fc /b cache\manifest.csv cache\manifest_compare.csv` after the rerun confirmed identical files. Used the T00 cmd.exe environment with PYTHONUTF8=1.
+- Filtering passed (173 → 169 → 161 → 160). P047 duplicates P036. The shared placeholder matched all 9 anonymized manufacturers. Pydicom warned about long UIDs, which were compared in full.
+- Resolved the previous 10 Ruff findings and calculated report counts directly from the CSV. Ran `uv run ruff format src/lordosis/manifest.py src/lordosis/manifest_report.py tests/test_manifest.py`, `uv run ruff check src tests`, `uv run pytest`, `uv run python -m lordosis.manifest` and `fc /b cache\manifest.csv cache\manifest_compare.csv`. The CSV was byte-identical. There were 172 groups across all folders and 9 usable scans with unknown weighting.
+- Ran `uv run python -m lordosis.manifest_report --verify` to save Ruff, pytest (7 passed) and Git ignore results (4 private paths ignored). Regenerate from saved CSV and JSON with `uv run python -m lordosis.manifest_report`. Checked `git status --short -uall` and `git diff --check`. No private files listed.
 
 ---
 
