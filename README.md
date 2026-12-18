@@ -2,7 +2,6 @@
 
 We predict the L1–S1 angle from one sagittal T2 MRI slice, using 115 scans with mask-derived reference angles (92 development, 23 test).
 ResNet-18 achieved a test mean absolute error (MAE) of **5.2° (95% CI 3.2–7.6°)**, versus **7.4° (95% CI 4.7–10.7°)** for the Mean baseline.
-This is a **feasibility study, not a clinical tool**.
 
 ## Results
 
@@ -38,7 +37,7 @@ Source: [saved performance table](reports/final/tables/performance.csv).
 ### Limitations
 
 - The test sample is small, with wide intervals and no external validation. Subgroup results cannot establish fairness.
-- Known scanner metadata covered one model. Centre and acquisition position need confirmation: **[TEAM TO FILL: confirm centres and supine acquisition]**. Transfer to other scanners or postures is untested.
+- Known scanner metadata covered one model. Transfer to other scanners or postures is untested.
 - A single slice omits surrounding anatomy. Mask-dependent slice selection limits automation, although networks receive only MRI pixels.
 - References came from mask geometry without independent reader or level validation. Geometry exclusions may favour easier cases.
 - The test group was younger by median age, and its lowest angle fell outside the development range. Performance at unusual angles remains uncertain.
@@ -54,12 +53,15 @@ Read the [Results](reports/final/RESULTS.md), [Methods](reports/final/METHODS.md
 - Python 3.11, managed by uv. Internet access is needed for initial packages and pretrained weights.
 - Allow roughly **25 GiB** of disk space. This local run used about 16.4 GiB across raw data, environment, caches and run outputs; downloads and additional trials need headroom. The raw dataset occupied about 2.9 GiB. These are local file-size estimates, not a fixed requirement.
 
-### Data and setup
+## Data
 
-The dataset is **not included**. Dataset provenance: **[TEAM TO FILL]**. Dataset licence and access terms: **[TEAM TO FILL]**.
-Keep raw files read-only, either outside the repository or inside the ignored `data/` folder.
-The data root must directly contain the subject folders, each with `SAGITTAL/images_nii/*.nii.gz`, `SAGITTAL/labels/*.nii.gz`, and DICOM metadata under `SAGITTAL/images/`.
-The pipeline joins image and mask by subject and view. Masks provide reference geometry, slice selection, QC and explanation scores; they are never network input. Grayscale slices are repeated across colour channels.
+The MRI data were provided by the instructors for educational use within the course. They are not included in this repository and must not be redistributed.
+
+What we verified in the files (see [the dataset report](DATASET_REPORT.md) and [cohort tables](reports/final/tables/characteristics.md)):
+- 173 subject folders with sagittal and axial T2-weighted lumbar spine MRI (DICOM and NIfTI); 169 have a sagittal series.
+- Segmentation masks with three structures (vertebral bone including the sacrum, intervertebral discs, spinal canal) for 161 sagittal series; no level numbering and no lordosis angles were provided.
+- Study years 2013–2018; mostly Philips Ingenia 1.5 T; typical in-plane resolution 0.8 mm, 4 mm slices, 13–20 sagittal slices; patients scanned supine.
+- Ages and sex are available from DICOM headers for most subjects; no clinical diagnoses or outcomes were provided.
 
 Run in PowerShell:
 
@@ -105,7 +107,7 @@ Do not rerun preparation, tuning or final evaluation over the archived study out
 | Preprocess and visibility QC | `uv run python -m lordosis.preprocess_audit --verify` | Development slice cache, visibility checks and preprocessing report | Not recorded |
 | Mean baseline | `uv run python -m lordosis.evaluate` | Development baseline predictions and metrics in `runs/T07/` | Not recorded |
 | ResNet-18 CV | `uv run python -m lordosis.cv --config configs/resnet18.yaml` | Fold checkpoints, OOF predictions, metrics and shuffled-label control | ~200.5 s |
-| Frozen DINOv2 CV | `uv run python -m lordosis.cv --config configs/dino_frozen.yaml` | Cached features, fold heads, OOF predictions and control | ~47.1 s |
+| Frozen DINOv2 CV | `uv run T2python -m lordosis.cv --config configs/dino_frozen.yaml` | Cached features, fold heads, OOF predictions and control | ~47.1 s |
 | Fine-tuned DINOv2 CV | `uv run python -m lordosis.cv --config configs/dino_ft2.yaml` | Fold checkpoints, OOF predictions and control | ~15804.2 s |
 | CV reports, with archived test XML | `uv run python -m lordosis.cv_report`<br>`uv run python -m lordosis.cv_report --model dino_frozen`<br>`uv run python -m lordosis.cv_report --model dino_ft2` | Development reports and figures; rechecks saved checkpoints | Not recorded |
 | Tune ResNet-18 and refit | `uv run python -m lordosis.tune --model resnet18` | Optuna study, tuned YAML and refitted fold models | ~31.4 min search; refit extra |
