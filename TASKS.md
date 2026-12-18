@@ -243,6 +243,7 @@ Status: done
 ## T13 — Interpretability
 Status: todo
 **Do:**
+- Authorised explanation-only test access (see AGENTS.md safety rail 4 exception): choose the lowest/median/highest-error cases from the saved T12 test predictions, load the frozen T12 checkpoints read-only, log every access to `runs/TEST_EXPLAIN.jsonl`, and do not recompute or alter any T12 metric.
 - ResNet-18: Grad-CAM on `layer4`. DINOv2 (both): last-layer CLS→patch attention averaged over heads (`attn_implementation="eager"`) and Grad-CAM on the head's first conv.
 - Use **test images with fold ensembles**: 4 lowest-error, 4 median-error and 4 highest-error cases per model, the same cases across models where possible. Panels go to `reports/final/figures/mri/`.
 - **Objective score (uses masks only for evaluation):** fraction of saliency mass inside the L1 and S1 bone regions (dilated 5 mm) vs their share of the image area. Report it per model (mean, CI) on all test images.
@@ -271,7 +272,7 @@ Status: todo
 **Run this in a NEW Codex session** that only reads the repo and the reports. Don't fix anything without asking.
 **Checklist → `reports/final/AUDIT.md` with PASS/FAIL + evidence for each:**
 1. No subject group in more than one fold or split; no test alias in any training/tuning log.
-2. `TEST_USED.jsonl` shows a single use per final model, after tuning finished (timestamps).
+2. `TEST_USED.jsonl` shows a single use per final model, after tuning finished (timestamps).  `TEST_EXPLAIN.jsonl` entries come after T12, use the same checkpoint hashes, and no T12 number changed.
 3. LL sign convention and mm units are consistent across geometry, labels and reports; the T02 tests pass.
 4. Normalisation/target scaling are fitted on training folds only.
 5. Augmentation settings match AGENTS.md (no rotation/flip/shear); the visibility check passed.
