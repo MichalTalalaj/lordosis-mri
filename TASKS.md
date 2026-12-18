@@ -275,7 +275,7 @@ With UV_CACHE_DIR=cache/uv and MPLCONFIGDIR set to the repo's cache/mpl, ran `uv
 ---
  
 ## T15 — Independent audit (fresh session, read-only)
-Status: todo
+Status: done
 **Run this in a NEW Codex session** that only reads the repo and the reports. Don't fix anything without asking.
 **Checklist → `reports/final/AUDIT.md` with PASS/FAIL + evidence for each:**
 1. No subject group in more than one fold or split; no test alias in any training/tuning log.
@@ -289,5 +289,10 @@ Status: todo
 9. No raw data, MRI figures or identifiers are committed (`git ls-files` scan).
 10. The TRIPOD checklist has no item missing; every TEAM TO FILL is listed at the top.
 **Notes:**
+- Generated the [independent audit](reports/final/AUDIT.md) from saved records and a clean, isolated package rebuild. All 10 checks and 74 tests passed. No earlier code, results, splits or logs changed. No repeat test inference.
+- Found no group conflicts or held-out aliases in training or tuning records. All 54 saved fold scales matched. All 143 rebuilt files matched byte for byte. All 52 checklist items appeared once and all 18 team items were listed at the top.
+- T12 recorded configuration hashes only. All 15 checkpoint files predate evaluation and all 25 digests matched at explanation start, finish and audit. This verifies stability across T13. The exact checkpoint bytes at T12 cannot be independently confirmed from that log.
+- Used cmd.exe after PowerShell registry access failed. Set `UV_CACHE_DIR=cache/uv`, `TMPDIR=%CD%/cache`, `MPLCONFIGDIR=%CD%/cache/mpl`, `HF_HOME=%CD%/cache/hf` and `UV_OFFLINE=1`, `HF_HUB_OFFLINE=1`, `PYTHONUTF8=1`. Ran `uv run ruff format --check .`, `uv run ruff check .`, `uv run ruff format .`, `uv run ruff check --fix .` and `uv run pytest -q -o junit_family=legacy --basetemp=runs/t15_pytest --junitxml=runs/T15_tests.xml`.
+- Local audit helper and evidence stay under ignored `runs/` to keep the repository changes limited to this entry and the audit. Ran `uv run ruff check --fix runs/t15_audit.py`, `uv run ruff format runs/t15_audit.py`, `uv run ruff check runs/t15_audit.py` and `uv run python runs/t15_audit.py`. The last command regenerates the audit and `runs/T15_checks.json`, including `git ls-files -z` and `python -m lordosis.report` in a temporary workspace. Checked `git diff --check` and `git status --short -uall`.
  
  
