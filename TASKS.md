@@ -319,3 +319,17 @@ Status: done
 - Generated 8 widescreen PNG/PDF pairs and 11 presenter prompts in reports/final/FIGURES.md. Refreshed public predictor plots and table labels from saved outputs. Kept historical filenames for links, private MRI exports with their original titles, and the historical T14 and T15 reports intact.
 - Verification in reports/T16_slides.md and runs/T16_checks.json covers 734 data values and coordinates, 342 slide text bounds across both formats, 159 byte-identical package files and 217 tracked and pending paths. Repeated audit items 7–9 with updated labels and inventory. Test log SHA-256 matched T13. No models or test images loaded.
 - Used cmd.exe after PowerShell registry initialization failed. Set UV_CACHE_DIR=%CD%/cache/uv, UV_OFFLINE=1 and PYTHONUTF8=1. Ran `uv run ruff format .`, `uv run ruff check --fix .`, `uv run ruff format --check .`, `uv run ruff check .`, `uv run pytest -q tests/test_report.py tests/test_metrics.py --basetemp=runs/t16_pytest --junitxml=runs/T16_tests.xml` (8 passed), `uv run python -m lordosis.report`, `git diff --check` and `git status --short -uall`. Tests were scoped to reporting and metrics to avoid loading models.
+
+---
+
+## T17 — Repository front page
+Status: done
+**Goal:** rewrite README.md as the presentation front page, with existing results and reproducible commands. Documentation only; no new analysis or model/test-data loading.
+**Outputs:** README.md and [verification report](reports/T17_readme.md).
+**Checks:** saved numeric values match; relative links and figures resolve; quick setup/test/report commands run; long-job arguments checked with help; protected outputs unchanged.
+**Done when:** requested structure is complete and all documentation checks pass.
+**Notes:**
+- Generated the headline, readable predictor table, presentation figures and findings from saved final tables. Added limitations, archive prerequisites, standalone stage commands with sourced runtimes, the Codex pipeline flags, the test lock, local-file policy and team placeholders. Unknown stage times stay unrecorded.
+- Ran `uv sync --locked`, `uv run python -m lordosis.env_check`, guarded `uv run pytest tests -q -k "not test_frozen_split" --basetemp=runs/readme_pytest -o cache_dir=runs/readme_pytest_cache --junitxml=runs/readme_tests.xml`, `uv run python -m lordosis.report` and its direct `verify` function. 75 tests passed; the real-cohort check was excluded. Computation CLI arguments and historical report help passed; data-reading stages and report commands without help were inspected. PowerShell syntax was checked without executing the committing pipeline.
+- `uv run python runs/readme_build.py` regenerates the front page; `uv run python runs/readme_verify.py` checked 61 scientific numeric occurrences, 18 relative links, 3 images and 22 module commands. Scripts and evidence remain in ignored runs/. Exact scope and limitations are in the verification report.
+- Ran `uv run ruff format .`, `uv run ruff check --fix .`, `git diff --check` and `git status --short`. Existing source, configs, split, result package and test logs were preserved. No new dependencies, staging, commit or push.
