@@ -353,6 +353,27 @@ MODEL_COLORS = {
     "dino_ft2": "#009E73",
 }
 REFERENCE = "Reference LL (degrees)"
+
+
+@mpl.rc_context(STYLE)
+def tuning_history(histories: dict[str, dict[int, float]]) -> None:
+    """Plot completed trials on separate trial scales with shared error limits."""
+    fig = Figure(figsize=(12, 4), layout="constrained")
+    axes = fig.subplots(1, len(histories), sharey=True)
+    for ax, (model, history) in zip(axes, histories.items(), strict=True):
+        x, y = zip(*sorted(history.items()), strict=True)
+        ax.scatter(x, y, color=MODEL_COLORS[model], alpha=0.7)
+        ax.step(x, np.minimum.accumulate(y), where="post", color=MODEL_COLORS[model])
+        ax.set(title=model, xlabel="Trial number")
+        ax.xaxis.set_major_locator(mpl.ticker.MaxNLocator(integer=True, nbins=5))
+    axes[0].set_ylabel("Mean fold MAE (degrees)")
+    publish(
+        fig,
+        "tuning_history",
+        "Dots show completed trials. Steps show the lowest validation error so far. Pruned trials are omitted.",
+    )
+
+
 ERROR = "Predicted − reference LL (degrees)"
 
 

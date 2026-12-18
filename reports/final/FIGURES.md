@@ -30,3 +30,4 @@
 - [T10_curve_fold2](figures/T10_curve_fold2.png) · [PDF](figures/T10_curve_fold2.pdf) — dino_ft2 training and validation error by epoch.
 - [T10_curve_fold3](figures/T10_curve_fold3.png) · [PDF](figures/T10_curve_fold3.pdf) — dino_ft2 training and validation error by epoch.
 - [T10_curve_fold4](figures/T10_curve_fold4.png) · [PDF](figures/T10_curve_fold4.pdf) — dino_ft2 training and validation error by epoch.
+- [tuning_history](figures/tuning_history.png) · [PDF](figures/tuning_history.pdf) — Dots show completed trials. Steps show the lowest validation error so far. Pruned trials are omitted.

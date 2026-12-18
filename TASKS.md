@@ -199,7 +199,7 @@ Status: done
 ---
  
 ## T11 — Hyperparameter tuning with Optuna (development set only)
-Status: todo
+Status: done
 **Do:**
 - `tune.py`: an Optuna study per model. **Objective = mean 5-fold CV validation MAE on the development set.** TPE sampler (seed 42) + median pruner, SQLite storage in `runs/optuna/` so it can resume.
 - Budgets (configurable): ResNet 25 trials, DINO-frozen 100 trials (cached features), DINO-ft2 6 trials, each also capped by `--timeout-hours` (default 4 per model); stops at whichever comes first. More trials can be added later by resuming the same study.
@@ -216,6 +216,8 @@ Status: todo
 - Verified 6 completed trials, 3 refits, 16 train and 5 validation aliases per smoke fold, 84 valid cached grids and SQLite reuse. Compared warmed epochs on the full first development fold. Isolated ResNet timing fell from 0.79 to 0.68 s with identical errors. DINO-ft2 took 1.72 s and compute dominated, so kept its loader. DINO-ft2 smoke refit MAE differed from the winning trial by less than 0.001°. Full studies, final configs and report pending. First request is `uv run python -m lordosis.tune --model resnet18`.
 - Pipeline finished `uv run python -m lordosis.tune --model resnet18`. Ran `uv run python runs/t11_full_check.py resnet18` (local audit), `uv run ruff format .`, `uv run ruff check --fix .` and `git diff --check`. Verified 17 complete and 8 pruned trials. Trial 23 and refit both scored 4.0° mean fold MAE across 92 development aliases. Frozen DINO next, then DINO-ft2 and the combined report.
 - Pipeline finished `uv run python -m lordosis.tune --model dino_frozen`. Ran `uv run python runs/t11_full_check.py dino_frozen`, `uv run ruff format .`, `uv run ruff check --fix .` and `git diff --check`. Verified 51 complete and 49 pruned trials across 304 fold results. Trial 76 used the eighth-from-last layer and matched the refit at 5.0° mean fold MAE across 92 development groups. Next run is `uv run python -m lordosis.tune --model dino_ft2`, followed by the combined report.
+- Pipeline finished `uv run python -m lordosis.tune --model dino_ft2`. Ran `uv run python runs/t11_full_check.py dino_ft2`. Trial 2 scored 5.6° and the refit scored 5.5°, matching the rounded default. Verified 5 completed trials and 1 pruned. The log ends during the last fold, but both completion markers, all checkpoints and all predictions are present.
+- Added `uv run python -m lordosis.tune_report` to audit all studies and regenerate the report and optimisation history. Verified 131 trials, 424 fold results, 3 winning YAMLs and 92 predictions per refit. Ran `uv run pytest --tb=short -q` (67 passed), `uv run ruff format .`, `uv run ruff check --fix .` and `git diff --check`.
  
 ---
  
