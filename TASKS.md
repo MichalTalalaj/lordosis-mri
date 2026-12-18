@@ -241,7 +241,7 @@ Status: done
 ---
  
 ## T13 — Interpretability
-Status: todo
+Status: done
 **Do:**
 - Authorised explanation-only test access (see AGENTS.md safety rail 4 exception): choose the lowest/median/highest-error cases from the saved T12 test predictions, load the frozen T12 checkpoints read-only, log every access to `runs/TEST_EXPLAIN.jsonl`, and do not recompute or alter any T12 metric.
 - ResNet-18: Grad-CAM on `layer4`. DINOv2 (both): last-layer CLS→patch attention averaged over heads (`attn_implementation="eager"`) and Grad-CAM on the head's first conv.
@@ -249,6 +249,10 @@ Status: todo
 - **Objective score (uses masks only for evaluation):** fraction of saliency mass inside the L1 and S1 bone regions (dilated 5 mm) vs their share of the image area. Report it per model (mean, CI) on all test images.
 **Report [TRIPOD 12e, 25]:** `reports/T13_interpretability.md`: what each method shows, the score table, and an honest plain-language reading (attention maps are suggestive, not proof).
 **Notes:**
+- Added explanation-only inference and a [regenerable report](reports/T13_interpretability.md). Used cmd.exe with local cache, temporary and offline settings as in T12. Ran `uv run python -m lordosis.explain --smoke` on 3 development images and fold 0, then `uv run python -m lordosis.explain --explain` once with output in `runs/logs/T13_explain.log`.
+- T12 stored configuration hashes only. Checked configuration hashes, refit membership, scaling and checkpoint modification times. Logged the pass start and end to TEST_EXPLAIN.jsonl. SHA-256 matched across 25 files including all 15 checkpoints and T12 outputs. No repeat test evaluation.
+- Scored 115 maps on 23 groups. Grad-CAM mass averaged 24.1% for ResNet, 2.9% for frozen DINO and 8.3% for fine-tuned DINO against 3.8% area. Frozen DINO's last attention layer is downstream of its selected features. Selected each model's own error ranks, using the lower central window and keeping shared cases. Exported 9 private PNG/PDF pairs.
+- Ran `uv run ruff check --fix --unsafe-fixes src/lordosis/explain.py tests/test_explain.py src/lordosis/explain_report.py` for dictionary literals, `uv run ruff format .`, `uv run ruff check --fix .`, `uv run pytest -q --tb=short -o junit_family=legacy --junitxml=runs/T13_tests.xml` (73 passed), `uv run python -m lordosis.explain_report`, `fc /b reports\T13_interpretability.md runs\T13_compare.md`, `git diff --check` and `git status --short -uall`. Use the report command alone to regenerate from saved maps.
  
 ---
  

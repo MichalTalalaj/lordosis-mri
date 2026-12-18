@@ -30,6 +30,51 @@ STYLE = {
 COLORS = ("#56B4E9", "#E69F00", "#009E73")
 
 
+@mpl.rc_context(STYLE)
+def explanation_panel(
+    name: str,
+    model: str,
+    band: str,
+    aliases: list[str],
+    images: np.ndarray,
+    regions: np.ndarray,
+    maps: dict[str, np.ndarray],
+) -> None:
+    """Keep overlays and anatomical outlines in the private figure folder."""
+    (FIGURES / "mri").mkdir(parents=True, exist_ok=True)
+    rows = len(maps) + 1
+    fig = Figure(figsize=(12, 3 * rows + 0.9), layout="constrained")
+    axes = fig.subplots(rows, len(aliases))
+    fig.suptitle(
+        f"{model}   |   {band.capitalize()} absolute error",
+        color=MODEL_COLORS[model],
+        weight="bold",
+    )
+    for j, alias in enumerate(aliases):
+        axes[0, j].set_title(alias)
+        for i, (label, values) in enumerate({"MRI": None, **maps}.items()):
+            ax = axes[i, j]
+            ax.imshow(images[j].astype(float), cmap="gray", vmin=0, vmax=1)
+            if values is not None:
+                heat = values[j] / values[j].max()
+                ax.imshow(
+                    heat, cmap="inferno", vmin=0, vmax=1, alpha=np.sqrt(heat) * 0.87
+                )
+            ax.contour(regions[j], levels=[0.5], colors=["#65efff"], linewidths=0.8)
+            ax.set(xticks=[], yticks=[])
+            if j == 0:
+                ax.set_ylabel(label, weight="bold")
+    fig.supxlabel(
+        "Cyan outlines mark the scoring regions. Brighter colours show more saliency relative to each map’s peak.",
+        fontsize=11,
+    )
+    publish(
+        fig,
+        name,
+        f"{model}, {band} absolute error. MRI and fold-averaged maps with scoring regions. Private interpretability slide.",
+    )
+
+
 def augmentation_grid(samples: dict[str, np.ndarray]) -> None:
     """Display augmented development slices before channel normalisation."""
     (FIGURES / "mri").mkdir(parents=True, exist_ok=True)
