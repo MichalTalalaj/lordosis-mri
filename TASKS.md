@@ -294,5 +294,29 @@ Status: done
 - T12 recorded configuration hashes only. All 15 checkpoint files predate evaluation and all 25 digests matched at explanation start, finish and audit. This verifies stability across T13. The exact checkpoint bytes at T12 cannot be independently confirmed from that log.
 - Used cmd.exe after PowerShell registry access failed. Set `UV_CACHE_DIR=cache/uv`, `TMPDIR=%CD%/cache`, `MPLCONFIGDIR=%CD%/cache/mpl`, `HF_HOME=%CD%/cache/hf` and `UV_OFFLINE=1`, `HF_HUB_OFFLINE=1`, `PYTHONUTF8=1`. Ran `uv run ruff format --check .`, `uv run ruff check .`, `uv run ruff format .`, `uv run ruff check --fix .` and `uv run pytest -q -o junit_family=legacy --basetemp=runs/t15_pytest --junitxml=runs/T15_tests.xml`.
 - Local audit helper and evidence stay under ignored `runs/` to keep the repository changes limited to this entry and the audit. Ran `uv run ruff check --fix runs/t15_audit.py`, `uv run ruff format runs/t15_audit.py`, `uv run ruff check runs/t15_audit.py` and `uv run python runs/t15_audit.py`. The last command regenerates the audit and `runs/T15_checks.json`, including `git ls-files -z` and `python -m lordosis.report` in a temporary workspace. Checked `git diff --check` and `git status --short -uall`.
+
+---
+
+## T16 — Presentation figures (slide-ready)
+Status: todo
+**Goal:** make the results easy to present. **No new analysis:** read only the saved CSV/JSON outputs from T05–T13. Never load the test images, the test set or any model. The numbers must be identical to the existing tables.
+**Do:**
+- **Readable names everywhere** (figures, tables, KEY_NUMBERS, RESULTS, METHODS, FIGURES): `Mean baseline`, `ResNet-18`, `DINOv2 (frozen)`, `DINOv2 (fine-tuned, 2 blocks)` instead of `train_mean`, `resnet18`, `dino_frozen`, `dino_ft2`. Same fixed colour per model in every figure.
+- **Slide format:** 16:9 (e.g. 13.33 × 7.5 in at 150 dpi), fonts ≥ 14 pt for labels and ≥ 18 pt for titles, no tiny multi-panel text. Save each new figure as PNG + PDF in `reports/final/figures/slides/`.
+- **New figures:**
+  1. `cv_comparison`: pooled out-of-fold MAE with 95% CI for every predictor, before tuning vs after tuning (dot plot), with the baseline as a reference line.
+  2. `test_mae`: test MAE with 95% CI per predictor, value written next to each dot, n = 23 in the subtitle.
+  3. `test_scatter_grid`: predicted vs reference LL for all 4 predictors on shared axes (2 × 2), identity line, MAE in each panel title, the lowest-angle test case marked and labelled as "outside development range".
+  4. `paired_differences`: forest plot of the paired MAE differences with 95% CI and a zero line; note "unadjusted for multiple comparisons".
+  5. `saliency_overlap`: share of saliency inside L1 + S1 per model and map type, with CI, and a dashed line at the share expected by chance (their area share).
+  6. `subgroups`: test MAE with CI by sex and age band for each predictor, n per subgroup in the labels, title "exploratory".
+  7. `tuning_history`: redo with one panel per model, large fonts, best-so-far line.
+  8. `bland_altman_grid`: the 4 test Bland–Altman plots on shared axes (2 × 2).
+- **`reports/final/FIGURES.md`:** add a section at the top, **"Suggested slide storyline"**: an ordered list of about 10 slides (problem → reference measurement → cohort → models → CV → test → comparison → interpretability → limitations), each with the figure to use and one sentence a presenter can say. MRI figures keep their private-folder note.
+- Regenerate everything with `uv run python -m lordosis.report`.
+**Checks:** every number shown in a new figure equals the value in the corresponding CSV (automated comparison); no test image or model is loaded (assert or import check); `TEST_USED.jsonl` unchanged; T15 audit checks 7–9 still pass; all figures render with no overlapping or clipped text (check text bounding boxes).
+**Notes:**
+ 
+
  
  

@@ -2,11 +2,11 @@
 Runs the tasks from TASKS.md one by one with Codex, unattended.
 Run it in a normal PowerShell window (Windows Terminal), NOT inside VS Code:
 VS Code can restart or inject commands into its terminals.
-
+ 
 Usage (from the repo root):
   .\run_pipeline.ps1 -From T00 -StopAfter T03
   .\run_pipeline.ps1 -From T05 -Push          # -Push: git push after every commit
-
+ 
 It stops by itself when:
   - Codex reports NEEDS_USER or a FAILed check
   - Codex writes no status file
@@ -24,20 +24,20 @@ param(
     [int]$MaxRetries = 6,
     [switch]$Push
 )
-
+ 
 $ErrorActionPreference = "Continue"   # native tools (git, uv, codex) are checked via exit codes
-$AllTasks   = @("T00","T01","T02","T03","T05","T06","T07","T08","T09","T10","T11","T12","T13","T14","T15")  # T04 is the optional human check
+$AllTasks   = @("T00","T01","T02","T03","T05","T06","T07","T08","T09","T10","T11","T12","T13","T14","T15","T16")  # T04 is the optional human check
 $HighEffort = @("T03","T15")
 $StatusFile = "runs\codex_status.json"
 New-Item -ItemType Directory -Force "runs\codex", "runs\logs" | Out-Null
 Start-Transcript -Path ("runs\logs\pipeline_{0}.log" -f (Get-Date -Format "yyyyMMdd_HHmmss")) | Out-Null
-
+ 
 function Stop-Pipeline([string]$reason) {
     Write-Host "`n=== PIPELINE STOPPED: $reason ===" -ForegroundColor Red
     Stop-Transcript | Out-Null
     exit 1
 }
-
+ 
 # Codex can't write to .git inside its sandbox, so the script commits its work.
 function Save-Work([string]$task, [string]$msg) {
     uv run ruff format . 2>&1 | Out-Null      # formatting/safe lint fixes only; never blocks
@@ -58,7 +58,7 @@ function Save-Work([string]$task, [string]$msg) {
         else { Write-Host "Pushed." -ForegroundColor DarkGray }
     }
 }
-
+ 
 function Invoke-Codex([string]$task, [string]$prompt) {
     $effort = if ($HighEffort -contains $task) { "high" } else { "medium" }
     for ($attempt = 0; $attempt -le $MaxRetries; $attempt++) {
@@ -81,7 +81,7 @@ function Invoke-Codex([string]$task, [string]$prompt) {
     if ($s.status -ne "NEEDS_USER") { Save-Work $task $s.message }
     return $s
 }
-
+ 
 function Invoke-Run([string]$task, $s) {
     if ($s.module -notmatch '^[a-z_]+$') { Stop-Pipeline "Suspicious module name '$($s.module)'" }
     $runArgs = @($s.args)
@@ -94,7 +94,7 @@ function Invoke-Run([string]$task, $s) {
     if ($LASTEXITCODE -ne 0) { Stop-Pipeline "Run for $task failed. Log: $log" }
     return $log
 }
-
+ 
 try {
     if (git status --porcelain) {
         Write-Host "Note: uncommitted changes present; they will be included in the next task's commit." -ForegroundColor Yellow
@@ -103,7 +103,7 @@ try {
     foreach ($task in $AllTasks) {
         if ($task -eq $From) { $started = $true }
         if (-not $started) { continue }
-
+ 
         $s = Invoke-Codex $task "Read AGENTS.md and TASKS.md. Do $task only, following the safety rails. If earlier work on $task is already in the repo or working tree, verify and continue from it. Fix lint, failing tests and bugs in your own code yourself without asking; stop with NEEDS_USER only for decisions outside the task. Finish with the session-end steps from AGENTS.md."
         $runs = 0
         while ($s.status -eq "RUN_REQUIRED") {
