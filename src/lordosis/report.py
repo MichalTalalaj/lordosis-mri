@@ -5,10 +5,10 @@ import json
 import random
 import re
 import shutil
-import xml.etree.ElementTree as ET
 from pathlib import Path
 
-import yaml
+from lordosis import plotting
+from lordosis.slides import certify, readable, render, storyline
 
 FINAL = Path("reports/final")
 METRICS = Path("runs/T12/metrics.json")
@@ -103,6 +103,7 @@ def blocks(body: str) -> list[str]:
 
 
 def export(out: Path, name: str, block: str) -> None:
+    block = readable(block)
     data = rows(block)
     if len(data) < 2 or any(len(row) != len(data[0]) for row in data):
         raise ValueError(name)
@@ -119,14 +120,15 @@ def export(out: Path, name: str, block: str) -> None:
 def figures(out: Path) -> int:
     """Retain the upstream exports locally so a clean build needs no test access."""
     if not ASSETS.exists():
+        if (FINAL / "figures/slides").exists():
+            raise FileNotFoundError("Restore the upstream cache/report_figures archive")
         staging = ASSETS.with_suffix(".tmp")
         shutil.copytree(FINAL / "figures", staging / "figures", dirs_exist_ok=True)
         shutil.copyfile(FINAL / "FIGURES.md", staging / "FIGURES.md")
         staging.rename(ASSETS)
     lines = [
         "# Figures",
-        "",
-        "Use the slide suggestions below. MRI panels are private and available only locally.",
+        storyline(),
         "",
     ]
     names = []
@@ -143,16 +145,19 @@ def figures(out: Path) -> int:
             "T13": "Interpretability",
             "tuning": "Hyperparameter search",
         }.get(Path(name).name.split("_")[0], "Cross-validation")
-        lines.append(f"{entry.split(' **Slide ·')[0]} **Slide · {slide}**")
+        title = (
+            readable(name.removeprefix("mri/"))
+            .replace("_", " · ")
+            .replace("curve · fold", "curve · fold ")
+        )
+        entry = entry.replace(f"[{name}]", f"[{title}]")
+        lines.append(readable(f"{entry.split(' **Slide ·')[0]} **Slide · {slide}**"))
         for suffix in (".png", ".pdf"):
             file = Path("figures") / (name + suffix)
             if not (ASSETS / file).stat().st_size or file.as_posix() not in entry:
                 raise ValueError(file)
             (out / file).parent.mkdir(parents=True, exist_ok=True)
-            if (
-                not (out / file).exists()
-                or (out / file).read_bytes() != (ASSETS / file).read_bytes()
-            ):
+            if not (out / file).exists() or name.startswith(("T03", "T05")):
                 shutil.copyfile(ASSETS / file, out / file)
     if not names or sorted(names) != sorted(
         p.relative_to(ASSETS / "figures").with_suffix("").as_posix()
@@ -262,7 +267,9 @@ def verify(out: Path, seed: int) -> int:
                 cells,
                 strict=True,
             ):
-                stat = data["overall"][model][key]
+                stat = data["overall"][
+                    {v: k for k, v in plotting.MODEL_NAMES.items()}[model]
+                ][key]
                 if stat["value"] is None:
                     if cell != "Undefined":
                         raise ValueError(cell)
@@ -281,15 +288,15 @@ def verify(out: Path, seed: int) -> int:
     return len(checks)
 
 
-def build(out: Path = FINAL) -> None:
-    """Build the complete package, including a separate task verification report."""
+def build(out: Path = FINAL) -> dict:
+    """Build the complete package, with the presentation figures."""
     data = json.loads(read(METRICS))
     scores = data["overall"]
     best = min(
         (k for k in scores if k != "train_mean"),
         key=lambda k: scores[k]["mae"]["value"],
     )
-    seed = yaml.safe_load(read(Path(f"configs/final/{best}.yaml")))["seed"]
+    seed = json.loads(read(Path("runs/T12/run.json")))["config"][best]["seed"]
     test = source("T12")
     tuning = source("T11")
     geom = source("T03")
@@ -304,12 +311,8 @@ def build(out: Path = FINAL) -> None:
         raise ValueError("Test count mismatch")
     sentence = f"Of {rows(flow)[1][1]} folders, {total} scans qualified, with {dev} for development and {held} for testing."
     ci = f"{data['confidence']:.0%}"
-    label = {
-        "resnet18": "ResNet-18",
-        "dino_frozen": "Frozen DINOv2",
-        "dino_ft2": "Fine-tuned DINOv2",
-    }[best]
-    headline = f"{label} had the lowest test MAE at {scores[best]['mae']['value']:.1f}° compared with {scores['train_mean']['mae']['value']:.1f}° for the training mean."
+    label = plotting.MODEL_NAMES[best]
+    headline = f"{label} had the lowest test MAE at {scores[best]['mae']['value']:.1f}° compared with {scores['train_mean']['mae']['value']:.1f}° for the Mean baseline."
     summary = sentence + " " + headline
     overall = blocks(test)[0]
     short = "\n".join(
@@ -323,7 +326,7 @@ def build(out: Path = FINAL) -> None:
     )
     write(
         out / "KEY_NUMBERS.md",
-        f"""# Lumbar lordosis from sagittal MRI
+        readable(f"""# Lumbar lordosis from sagittal MRI
 
 {summary}
 
@@ -331,11 +334,11 @@ def build(out: Path = FINAL) -> None:
 
 {short}
 
-MAE is mean absolute error. The DINOv2 variants used a frozen backbone (dino_frozen) or fine-tuned the last two blocks (dino_ft2).
+MAE is mean absolute error. The Mean baseline predicts the average angle in the training data.
 
 The paired reduction in mean absolute error against the baseline was **{pair}°**. Brackets give patient-group bootstrap confidence intervals. The lowest observed error does not establish clinical readiness.
 
-[Methods](METHODS.md) · [Full results](RESULTS.md) · [Slide figures](FIGURES.md) · [Team checklist](TRIPOD_AI_CHECKLIST.md)""",
+[Methods](METHODS.md) · [Full results](RESULTS.md) · [Slide figures](FIGURES.md) · [Team checklist](TRIPOD_AI_CHECKLIST.md)"""),
     )
     prep = (
         source("T06")
@@ -344,7 +347,7 @@ The paired reduction in mean absolute error against the baseline was **{pair}°*
     )
     methods = f"""# Methods
 
-We tested whether a single sagittal MRI slice could predict the lumbar curve measured from bone outlines. We compared convolutional and transformer networks with a simple prediction of the average training angle.
+We tested whether a single sagittal MRI slice could predict the lumbar curve measured from bone outlines. We compared convolutional and transformer networks with the Mean baseline, which predicts the average training angle.
 
 ## Source and eligibility
 
@@ -368,9 +371,9 @@ We used all eligible scans without a formal sample-size calculation.
 
 {split.split("## Allocation")[1].split("The [frozen")[0].strip()}
 
-ResNet-18 used a pretrained convolutional backbone and a linear regression head. DINOv2 ViT-B/14 used spatial patch features with a convolutional head. We compared a frozen backbone with adapting the last two blocks to assess the value of task-specific features. AdamW used cosine learning-rate decay and early stopping on validation MAE. Training-fold statistics scaled the targets, with predictions converted back to degrees.
+ResNet-18 used a pretrained convolutional backbone and a linear regression head. DINOv2 ViT-B/14 used spatial patch features with a convolutional head. We compared DINOv2 (frozen) with DINOv2 (fine-tuned, 2 blocks) to assess the value of task-specific features. AdamW used cosine learning-rate decay and early stopping on validation MAE. Training-fold statistics scaled the targets, with predictions converted back to degrees.
 
-{tuning.split("## Search settings")[1].split("The table")[0].strip()} We minimised mean fold MAE and refitted the winning settings. [Search ranges and selected values](tables/search.md) cover the losses and learning rates. Frozen features skipped augmentation. See [search history](figures/tuning_history.png), [final configurations](../../configs/final/) and [ensemble code](../../src/lordosis/final_eval.py).
+{tuning.split("## Search settings")[1].split("The table")[0].strip()} We minimised mean fold MAE and refitted the winning settings. [Search ranges and selected values](tables/search.md) cover the losses and learning rates. Frozen features skipped augmentation. See [search history](figures/slides/tuning_history.png), [final configurations](../../configs/final/) and [ensemble code](../../src/lordosis/final_eval.py).
 
 ## Evaluation
 
@@ -383,7 +386,7 @@ We compared MAEs within the same bootstrap draws and explored errors by age, sex
 {explain.split("## Reading the maps")[1].split("## Private")[0].strip()}
 
 See [overlap scores](tables/overlap.md) and [private examples](tables/examples.md)."""
-    write(out / "METHODS.md", methods)
+    write(out / "METHODS.md", readable(methods))
     cv = tuning.split("## Validation errors")[1].split("## Search settings")[0].strip()
     results = f"""# Results
 
@@ -422,7 +425,7 @@ Using the same folds to tune and estimate performance can make these errors opti
 The paired MAE improvement over the mean was {pair}° for {best}. Male participants had higher observed MAE than female participants for this network, but the small subgroups and wide intervals preclude firm conclusions about fairness. The small test sample also limits precision for individual agreement.
 
 Only one scanner model was recorded among known entries. **[TEAM TO FILL: confirm single-centre origin and supine acquisition]**. Transfer across centres, scanners or postures remains untested. Geometry exclusions may favour easier scans. The single slice omits surrounding anatomy and mask-based selection limits automation. The reference lacks independent reader validation and level errors could affect both training and evaluation. Validate mask-free selection against independent readers across centres and demographic groups before considering clinical use."""
-    write(out / "RESULTS.md", results)
+    write(out / "RESULTS.md", readable(results))
     names = [
         "flow",
         "characteristics",
@@ -446,23 +449,9 @@ Only one scanner model was recorded among known entries. **[TEAM TO FILL: confir
     for name, block in tables.items():
         export(out, name, block)
     checklist(out, headline, sentence, info["Study years"][0])
-    count = figures(out)
-    checked = verify(out, seed)
-    report = f"""# Results package
-
-{summary} The [checklist](final/TRIPOD_AI_CHECKLIST.md) identifies missing study details.
-
-Rebuild with `uv run python -m lordosis.report` using the saved task reports, test metrics, final configuration and local figure archive in `cache/report_figures`. The first build archives the existing exports, including private panels. Keep that archive when rebuilding from an empty output folder.
-
-## Verification
-
-| Check | Result | Evidence |
-|---|---|---|
-| Checklist coverage and uniqueness | PASS | {len(ITEMS)} items in official order |
-| Rendered estimates and bounds against metrics.json | PASS | 10 seeded spot checks and all {checked} displayed overall values across results and headlines |
-| Test count against saved metrics | PASS | {held} scans |
-| Table exports | PASS | {len(tables) + 1} CSV and Markdown pairs |
-| Catalogued figure pairs | PASS | {count} PNG and PDF pairs |"""
+    figures(out)
+    counts = render(out, data, seed)
+    verify(out, seed)
     if out == FINAL:
         links = [
             (p, link)
@@ -473,19 +462,8 @@ Rebuild with `uv run python -m lordosis.report` using the saved task reports, te
         for page, link in links:
             if not (page.parent / link).exists():
                 raise ValueError(f"Broken link in {page}: {link}")
-        report += f"\n| Local links | PASS | {len(links)} destinations resolved |"
-        suite = Path("runs/T14_tests.xml")
-        if suite.exists():
-            cases = ET.parse(suite).findall(".//testcase")
-            if not any(c.get("name") == "test_clean_package" for c in cases) or any(
-                c.find(tag) is not None
-                for c in cases
-                for tag in ("failure", "error", "skipped")
-            ):
-                raise ValueError("Check saved T14 test results")
-            report += f"\n| Saved pytest suite including clean build and tampering checks | PASS | {len(cases)} tests |"
-    write(out.parent / "T14_package.md", report)
+    return counts
 
 
 if __name__ == "__main__":
-    build()
+    certify(build, FINAL)

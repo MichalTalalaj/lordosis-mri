@@ -298,7 +298,7 @@ Status: done
 ---
 
 ## T16 — Presentation figures (slide-ready)
-Status: todo
+Status: done
 **Goal:** make the results easy to present. **No new analysis:** read only the saved CSV/JSON outputs from T05–T13. Never load the test images, the test set or any model. The numbers must be identical to the existing tables.
 **Do:**
 - **Readable names everywhere** (figures, tables, KEY_NUMBERS, RESULTS, METHODS, FIGURES): `Mean baseline`, `ResNet-18`, `DINOv2 (frozen)`, `DINOv2 (fine-tuned, 2 blocks)` instead of `train_mean`, `resnet18`, `dino_frozen`, `dino_ft2`. Same fixed colour per model in every figure.
@@ -316,7 +316,6 @@ Status: todo
 - Regenerate everything with `uv run python -m lordosis.report`.
 **Checks:** every number shown in a new figure equals the value in the corresponding CSV (automated comparison); no test image or model is loaded (assert or import check); `TEST_USED.jsonl` unchanged; T15 audit checks 7–9 still pass; all figures render with no overlapping or clipped text (check text bounding boxes).
 **Notes:**
- 
-
- 
- 
+- Generated 8 widescreen PNG/PDF pairs and 11 presenter prompts in reports/final/FIGURES.md. Refreshed public predictor plots and table labels from saved outputs. Kept historical filenames for links, private MRI exports with their original titles, and the historical T14 and T15 reports intact.
+- Verification in reports/T16_slides.md and runs/T16_checks.json covers 734 data values and coordinates, 342 slide text bounds across both formats, 159 byte-identical package files and 217 tracked and pending paths. Repeated audit items 7–9 with updated labels and inventory. Test log SHA-256 matched T13. No models or test images loaded.
+- Used cmd.exe after PowerShell registry initialization failed. Set UV_CACHE_DIR=%CD%/cache/uv, UV_OFFLINE=1 and PYTHONUTF8=1. Ran `uv run ruff format .`, `uv run ruff check --fix .`, `uv run ruff format --check .`, `uv run ruff check .`, `uv run pytest -q tests/test_report.py tests/test_metrics.py --basetemp=runs/t16_pytest --junitxml=runs/T16_tests.xml` (8 passed), `uv run python -m lordosis.report`, `git diff --check` and `git status --short -uall`. Tests were scoped to reporting and metrics to avoid loading models.

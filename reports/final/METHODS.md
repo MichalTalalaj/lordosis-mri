@@ -1,6 +1,6 @@
 # Methods
 
-We tested whether a single sagittal MRI slice could predict the lumbar curve measured from bone outlines. We compared convolutional and transformer networks with a simple prediction of the average training angle.
+We tested whether a single sagittal MRI slice could predict the lumbar curve measured from bone outlines. We compared convolutional and transformer networks with the Mean baseline, which predicts the average training angle.
 
 ## Source and eligibility
 
@@ -26,7 +26,7 @@ Any [geometry flag](tables/exclusions.md) excluded the scan. Checks covered chai
 
 We use the sagittal T2 slice saved as `slice_idx` during reference measurement. Within 3 slices of the middle, candidates are ranked by spinal canal area (total labelled area if the canal is absent throughout), then proximity to the middle and lower index. The first complete vertebral chain is used. This selection depends on the reference masks. The model receives only MRI intensities.
 
-Header spacing determines a centred 280 × 280 mm square sampled bilinearly at 0.8 mm in both directions. Outside the scan we pad with zeros. We clip each resulting slice at its own 0.5th and 99.5th percentiles, map to [0, 1] and cache as float16. We resize bilinearly to 448 × 448 for ResNet or 518 × 518 for DINOv2, repeat grayscale across three channels and apply fixed ImageNet means and standard deviations in float32.
+Header spacing determines a centred 280 × 280 mm square sampled bilinearly at 0.8 mm in both directions. Outside the scan we pad with zeros. We clip each resulting slice at its own 0.5th and 99.5th percentiles, map to [0, 1] and cache as float16. We resize bilinearly to 448 × 448 for ResNet-18 or 518 × 518 for DINOv2, repeat grayscale across three channels and apply fixed ImageNet means and standard deviations in float32.
 
 ## Training variation
 
@@ -42,9 +42,9 @@ We divided subject groups into quintiles by mean lumbar lordosis (LL) and reserv
 StratifiedGroupKFold used the same quintiles to divide the remaining groups into 5 folds.
 Both steps used seed 42. Each fold serves once as validation while the others supply training data.
 
-ResNet-18 used a pretrained convolutional backbone and a linear regression head. DINOv2 ViT-B/14 used spatial patch features with a convolutional head. We compared a frozen backbone with adapting the last two blocks to assess the value of task-specific features. AdamW used cosine learning-rate decay and early stopping on validation MAE. Training-fold statistics scaled the targets, with predictions converted back to degrees.
+ResNet-18 used a pretrained convolutional backbone and a linear regression head. DINOv2 ViT-B/14 used spatial patch features with a convolutional head. We compared DINOv2 (frozen) with DINOv2 (fine-tuned, 2 blocks) to assess the value of task-specific features. AdamW used cosine learning-rate decay and early stopping on validation MAE. Training-fold statistics scaled the targets, with predictions converted back to degrees.
 
-Optuna used TPE with seed 42 and median pruning. Each study stopped at its trial budget or 4.0 hours. We minimised mean fold MAE and refitted the winning settings. [Search ranges and selected values](tables/search.md) cover the losses and learning rates. Frozen features skipped augmentation. See [search history](figures/tuning_history.png), [final configurations](../../configs/final/) and [ensemble code](../../src/lordosis/final_eval.py).
+Optuna used TPE with seed 42 and median pruning. Each study stopped at its trial budget or 4.0 hours. We minimised mean fold MAE and refitted the winning settings. [Search ranges and selected values](tables/search.md) cover the losses and learning rates. Frozen features skipped augmentation. See [search history](figures/slides/tuning_history.png), [final configurations](../../configs/final/) and [ensemble code](../../src/lordosis/final_eval.py).
 
 ## Evaluation
 
@@ -56,9 +56,9 @@ We compared MAEs within the same bootstrap draws and explored errors by age, sex
 
 ## Interpretability
 
-Grad-CAM highlights features that locally support a larger predicted angle. We averaged spatial gradients of the degree output to weight channels at ResNet’s layer4 or the first convolution of each DINO regression head, then kept positive contributions. Negative contributions are invisible here. The coarse feature grids blur precise boundaries.
+Grad-CAM highlights features that locally support a larger predicted angle. We averaged spatial gradients of the degree output to weight channels at ResNet-18’s layer4 or the first convolution of each DINO regression head, then kept positive contributions. Negative contributions are invisible here. The coarse feature grids blur precise boundaries.
 
-DINO attention shows how strongly the last classification token attended to patches, averaged across heads using eager attention. Both regressors use patch tokens and discard the classification token. Frozen DINO uses the eighth-from-last block, so its final attention comes from beyond the features used for prediction. Attention alone cannot explain the predicted angle.
+DINO attention shows how strongly the last classification token attended to patches, averaged across heads using eager attention. Both regressors use patch tokens and discard the classification token. DINOv2 (frozen) uses the eighth-from-last block, so its final attention comes from beyond the features used for prediction. Attention alone cannot explain the predicted angle.
 
 We averaged each method’s maps across 5 frozen folds in full precision, then interpolated to the preprocessed image frame. Scores divide the mass inside the outlined region by total map mass before display scaling. The original slice and bone identification rules were reused. Dilation used native image spacing and nearest-neighbour mapping into the centred field. Masks were used only for scoring and outlines. A central location or surrounding anatomy could also explain overlap.
 

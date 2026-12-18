@@ -1,8 +1,13 @@
 """Shared figure style, ground-truth figures and private QC overlays."""
 
 import os
+from contextvars import ContextVar
 from pathlib import Path
 from textwrap import fill
+
+import pandas as pd
+from matplotlib.backends.backend_agg import FigureCanvasAgg
+from matplotlib.text import Text
 
 from lordosis.config import PROJECT_ROOT
 
@@ -46,7 +51,7 @@ def explanation_panel(
     fig = Figure(figsize=(12, 3 * rows + 0.9), layout="constrained")
     axes = fig.subplots(rows, len(aliases))
     fig.suptitle(
-        f"{model}   |   {band.capitalize()} absolute error",
+        f"{MODEL_NAMES[model]}   |   {band.capitalize()} absolute error",
         color=MODEL_COLORS[model],
         weight="bold",
     )
@@ -201,15 +206,32 @@ order.onchange=()=>grid.append(...cards.slice().sort((a,b)=>{
     (folder / "index.html").write_text(html, encoding="utf-8")
 
 
+REPORT_DIR = ContextVar("report_dir", default=None)
+MODEL_NAMES = {
+    "train_mean": "Mean baseline",
+    "resnet18": "ResNet-18",
+    "dino_frozen": "DINOv2 (frozen)",
+    "dino_ft2": "DINOv2 (fine-tuned, 2 blocks)",
+}
+
+
 def publish(fig: Figure, name: str, caption: str) -> None:
     """Export both slide formats and update the figure catalogue by filename."""
-    FIGURES.mkdir(parents=True, exist_ok=True)
+    directory = REPORT_DIR.get() or FIGURES
+    directory.mkdir(parents=True, exist_ok=True)
+    if REPORT_DIR.get():
+        canvas = FigureCanvasAgg(fig)
+        canvas.mpl_connect(
+            "draw_event", lambda event: check_layout(fig, event.renderer, minimum=10)
+        )
     for fmt in ("png", "pdf"):
         # Avoid timestamp-only changes when regenerating identical figures.
         metadata = {"CreationDate": None} if fmt == "pdf" else None
         fig.savefig(
-            FIGURES / f"{name}.{fmt}", bbox_inches="tight", dpi=200, metadata=metadata
+            directory / f"{name}.{fmt}", bbox_inches="tight", dpi=200, metadata=metadata
         )
+    if REPORT_DIR.get():
+        return
     index = FINAL / "FIGURES.md"
     lines = (
         index.read_text(encoding="utf-8").splitlines()
@@ -410,7 +432,7 @@ def test_mae(scores: dict, confidence: float) -> None:
         color = MODEL_COLORS[model]
         ax.hlines(i, *mae["ci"], color=color, linewidth=3)
         ax.plot(mae["value"], i, "o", color=color, markersize=10)
-    ax.set_yticks(range(len(scores)), list(scores))
+    ax.set_yticks(range(len(scores)), [MODEL_NAMES[m] for m in scores])
     ax.invert_yaxis()
     ax.set_xlim(left=0)
     ax.set(
@@ -427,13 +449,13 @@ def test_mae(scores: dict, confidence: float) -> None:
 @mpl.rc_context(STYLE)
 def tuning_history(histories: dict[str, dict[int, float]]) -> None:
     """Plot completed trials on separate trial scales with shared error limits."""
-    fig = Figure(figsize=(12, 4), layout="constrained")
+    fig = Figure(figsize=(16, 5), layout="constrained")
     axes = fig.subplots(1, len(histories), sharey=True)
     for ax, (model, history) in zip(axes, histories.items(), strict=True):
         x, y = zip(*sorted(history.items()), strict=True)
         ax.scatter(x, y, color=MODEL_COLORS[model], alpha=0.7)
         ax.step(x, np.minimum.accumulate(y), where="post", color=MODEL_COLORS[model])
-        ax.set(title=model, xlabel="Trial number")
+        ax.set(title=MODEL_NAMES[model], xlabel="Trial number")
         ax.xaxis.set_major_locator(mpl.ticker.MaxNLocator(integer=True, nbins=5))
     axes[0].set_ylabel("Mean fold MAE (degrees)")
     publish(
@@ -449,7 +471,7 @@ ERROR = "Predicted − reference LL (degrees)"
 @mpl.rc_context(STYLE)
 def bland_altman(ref: np.ndarray, pred: np.ndarray, model: str, name: str) -> None:
     """Show signed errors against pair means with sample agreement limits."""
-    fig = Figure(figsize=(8, 5), layout="constrained")
+    fig = Figure(figsize=(10, 5), layout="constrained")
     ax = fig.subplots()
     ax.scatter((ref + pred) / 2, pred - ref, color=MODEL_COLORS[model], alpha=0.7)
     stats = metrics(ref, pred)
@@ -463,7 +485,9 @@ def bland_altman(ref: np.ndarray, pred: np.ndarray, model: str, name: str) -> No
         )
     ax.legend(loc="center left", bbox_to_anchor=(1, 0.5), frameon=False)
     ax.set(
-        title=model, xlabel="Mean of predicted and reference LL (degrees)", ylabel=ERROR
+        title=MODEL_NAMES[model],
+        xlabel="Mean of predicted and reference LL (degrees)",
+        ylabel=ERROR,
     )
     publish(fig, name, f"{model} agreement. Dashed lines mark the limits of agreement.")
 
@@ -491,7 +515,7 @@ def reference_plot(
             "Predictions by reference angle. The diagonal marks perfect agreement."
         )
     ax.set(
-        title=model,
+        title=MODEL_NAMES[model],
         xlabel=REFERENCE,
         ylabel=ERROR if residual else "Predicted LL (degrees)",
     )
@@ -501,11 +525,11 @@ def reference_plot(
 @mpl.rc_context(STYLE)
 def fold_boxplot(scores: dict[str, list[float]], name: str) -> None:
     """Compare distributions of fold MAEs."""
-    fig = Figure(figsize=(8, 5), layout="constrained")
+    fig = Figure(figsize=(10, 5), layout="constrained")
     ax = fig.subplots()
     boxes = ax.boxplot(
         list(scores.values()),
-        tick_labels=list(scores),
+        tick_labels=[MODEL_NAMES[m] for m in scores],
         patch_artist=True,
         medianprops={"color": "black"},
     )
@@ -534,7 +558,7 @@ def training_curves(
             label=label,
         )
     ax.xaxis.set_major_locator(mpl.ticker.MaxNLocator(integer=True))
-    ax.set(title=model, xlabel="Epoch", ylabel="MAE (degrees)")
+    ax.set(title=MODEL_NAMES[model], xlabel="Epoch", ylabel="MAE (degrees)")
     ax.legend(frameon=False)
     publish(fig, name, f"{model} training and validation error by epoch.")
 
@@ -548,3 +572,329 @@ def characteristics_histogram(values: np.ndarray, xlabel: str, name: str) -> Non
     ax.yaxis.set_major_locator(mpl.ticker.MaxNLocator(integer=True))
     ax.set(xlabel=xlabel, ylabel="Volumes")
     publish(fig, name, f"Distribution of {xlabel} across volumes.")
+
+
+def refresh_plots(
+    folder: Path, test: dict, histories: dict, scores: dict, confidence: float
+) -> None:
+    """Rebuild public plots that previously displayed machine identifiers."""
+    import json
+
+    token = REPORT_DIR.set(folder)
+    try:
+        base = "train_mean"
+        folds = json.loads(Path("runs/T07/metrics.json").read_text())["fold_mae"]
+        baseline = pd.read_csv("runs/T07/predictions.csv")
+        fold_boxplot(folds, "OOF_train_mean_folds")
+        for i, m in enumerate(histories, 8):
+            root = Path("runs") / m / "original"
+            df = pd.read_csv(root / "predictions.csv")
+            task = f"T{i:02}"
+            if i == 8:
+                dev = baseline.merge(df[["alias", "fold", "ref"]], validate="1:1")
+                for residual, kind in enumerate(("scatter", "residual")):
+                    reference_plot(
+                        dev.ref.to_numpy(),
+                        dev.pred.to_numpy(),
+                        base,
+                        "OOF_train_mean_" + kind,
+                        residual=bool(residual),
+                    )
+                bland_altman(
+                    dev.ref.to_numpy(),
+                    dev.pred.to_numpy(),
+                    base,
+                    "OOF_train_mean_agreement",
+                )
+            bland_altman(df.ref.to_numpy(), df.pred.to_numpy(), m, task + "_agreement")
+            errors = abs(df.pred - df.ref).groupby(df.fold).mean()
+            fold_boxplot({m: errors.tolist(), **folds}, task + "_folds")
+            for k in errors.index:
+                log = pd.read_csv(root / f"fold{k}/epochs.csv")
+                training_curves(
+                    log.train_mae.tolist(),
+                    log.val_mae.tolist(),
+                    m,
+                    f"{task}_curve_fold{k}",
+                )
+        test_mae(scores, confidence)
+        for m, (x, y) in test.items():
+            bland_altman(x, y, m, f"T12_{m}_agreement")
+            for residual, kind in enumerate(("scatter", "residual")):
+                reference_plot(x, y, m, f"T12_{m}_{kind}", residual=bool(residual))
+        tuning_history(histories)
+    finally:
+        REPORT_DIR.reset(token)
+
+
+INK = "#20354A"
+MAE = "Mean absolute error (degrees)"
+
+
+def slide(
+    title: str, note: str, rows: int = 1, cols: int = 1, left: float = 0.32
+) -> tuple:
+    """Keep title and subtitle above a fixed widescreen plotting region."""
+    fig = Figure(figsize=(16, 9), dpi=200)
+    fig.text(0.05, 0.91, title, fontsize=29, weight="bold", color=INK)
+    fig.text(0.05, 0.85, note, fontsize=17, color=INK)
+    axes = fig.subplots(rows, cols, sharex=rows > 1, sharey=True, squeeze=False)
+    fig.subplots_adjust(
+        left=left, right=0.96, bottom=0.14, top=0.76, hspace=0.35, wspace=0.12
+    )
+    for ax in axes.flat:
+        ax.grid(axis="x", color="#E1E7EC")
+        ax.set_axisbelow(True)
+        ax.tick_params(length=0, pad=9)
+        ax.spines["left"].set_visible(False)
+        ax.spines["bottom"].set_color("#CED6DD")
+    return fig, axes.ravel()
+
+
+def check_layout(fig: Figure, renderer, minimum: int = 14) -> int:
+    """Check all visible text within the canvas, including ticks and legends."""
+    boxes = []
+    hidden = set()
+    for ax in fig.axes:
+        if minimum >= 14 and ax.get_title() and ax.title.get_fontsize() < 18:
+            raise ValueError("Small panel title")
+        for axis in (ax.xaxis, ax.yaxis):
+            lo, hi = sorted(axis.get_view_interval())
+            hidden.update(
+                t.label1 for t in axis.get_major_ticks() if not lo <= t.get_loc() <= hi
+            )
+    for t in fig.findobj(Text):
+        if t in hidden:
+            continue
+        if not t.get_visible() or not t.get_text().strip():
+            continue
+        b = t.get_window_extent(renderer)
+        if b.width == 0 or b.height == 0:
+            continue
+        if t.get_fontsize() < minimum or not (
+            fig.bbox.contains(*b.min) and fig.bbox.contains(*b.max)
+        ):
+            raise ValueError(f"Clipped or small label {t.get_text()} {b}")
+        for other, label in boxes:
+            if b.overlaps(other):
+                raise ValueError(f"Overlapping labels {label} and {t.get_text()}")
+        boxes.append((b, t.get_text()))
+    return len(boxes)
+
+
+@mpl.rc_context(
+    {
+        **STYLE,
+        "font.size": 16,
+        "axes.titlesize": 18,
+        "text.color": INK,
+        "axes.labelcolor": INK,
+    }
+)
+def presentation(
+    out: Path,
+    data: dict,
+    test: dict,
+    histories: dict,
+    cv: dict,
+    groups: dict,
+    overlap: list,
+    area: float,
+) -> dict:
+    """Render the checked slide data and verify plotted coordinates."""
+    folder = out / "figures/slides"
+    folder.mkdir(exist_ok=True)
+    counts = {"labels": 0, "values": 0, "figures": 0}
+
+    def compare(actual, expected) -> None:
+        np.testing.assert_array_equal(actual, expected)
+        counts["values"] += np.size(expected)
+
+    def save(name: str) -> None:
+        canvas = FigureCanvasAgg(fig)
+        checked = []
+        canvas.mpl_connect(
+            "draw_event",
+            lambda event: checked.append(check_layout(fig, event.renderer)),
+        )
+
+        fig.savefig(folder / f"{name}.png")
+        fig.savefig(folder / f"{name}.pdf", metadata={"CreationDate": None})
+        if len(checked) != 2 or checked[0] != checked[1]:
+            raise ValueError(f"Inconsistent labels in {name}: {checked}")
+        if fig.get_figwidth() / fig.get_figheight() != 16 / 9:
+            raise ValueError("Incorrect slide aspect ratio")
+        counts["labels"] += sum(checked)
+        counts["figures"] += 1
+
+    def dot(y: float, triple: list, m: str = "", open_dot: bool = False) -> None:
+        v, lo, hi = triple
+        color = MODEL_COLORS.get(m, INK)
+        line = ax.hlines(y, lo, hi, color=color, lw=3)
+        (point,) = ax.plot(
+            v, y, "o", ms=13, mew=3, mfc="white" if open_dot else color, color=color
+        )
+        compare([point.get_xdata()[0], *line.get_segments()[0][:, 0]], triple)
+
+    def rows(labels: list, xlabel: str = MAE) -> None:
+        ax.set_yticks(range(len(labels)), labels)
+        ax.set_ylim(len(labels) - 0.45, -0.55)
+        ax.set_xlabel(xlabel, labelpad=15)
+        ax.set_xlim(left=0)
+
+    ci = f"{data['confidence']:.0%} confidence intervals"
+    scores = data["overall"]
+    labels = list(MODEL_NAMES.values())
+    fig, (ax,) = slide(
+        "Cross-validation before and after tuning",
+        f"Pooled out-of-fold MAE with {ci}   ·   Open dots before tuning, filled dots after",
+    )
+    line = ax.axvline(cv["train_mean"][0][0], ls="--", color=MODEL_COLORS["train_mean"])
+    compare(line.get_xdata()[0], cv["train_mean"][0][0])
+    for i, (m, (before, after)) in enumerate(cv.items()):
+        dot(i - 0.13, before, m, True)
+        dot(i + 0.13, after, m)
+    rows(labels)
+    save("cv_comparison")
+
+    fig, (ax,) = slide(
+        "Test error by predictor",
+        f"n = {data['volumes']}   ·   Patient-group bootstrap, {ci}   ·   Lower is better",
+    )
+    for i, m in enumerate(MODEL_NAMES):
+        stat = scores[m]["mae"]
+        dot(i, [stat["value"], *stat["ci"]], m)
+        t = ax.annotate(
+            f"{stat['value']:.1f}°",
+            (stat["value"], i),
+            xytext=(0, 18),
+            textcoords="offset points",
+            ha="center",
+            weight="bold",
+            color=MODEL_COLORS[m],
+        )
+        compare(float(t.get_text()[:-1]), round(stat["value"], 1))
+    rows(labels)
+    save("test_mae")
+
+    fig, (ax,) = slide(
+        "Paired differences in test MAE",
+        f"Positive values favour the second predictor   ·   {ci}, unadjusted for multiple comparisons",
+        left=0.49,
+    )
+    ax.axvline(0, color=INK, ls="--")
+    pairs = []
+    for i, (key, stat) in enumerate(data["paired"].items()):
+        pairs.append("  −  ".join(MODEL_NAMES[m] for m in key.split(" minus ")))
+        dot(i, [stat["value"], *stat["ci"]])
+    rows(pairs, "First MAE minus second MAE (degrees)")
+    ax.set_xlim(left=min(s["ci"][0] for s in data["paired"].values()) - 0.4)
+    save("paired_differences")
+
+    fig, (ax,) = slide(
+        "Saliency inside the L1 and S1 regions",
+        f"Mean share with {ci}   ·   Dashed line shows uniform coverage ({area:.1f}%)",
+        left=0.42,
+    )
+    compare(ax.axvline(area, color=INK, ls="--").get_xdata()[0], area)
+    names = []
+    for i, (m, method, stats) in enumerate(overlap):
+        names.append(f"{MODEL_NAMES[m]}  ·  {method}")
+        dot(i, stats, m)
+    rows(names, "Share of saliency (%)")
+    save("saliency_overlap")
+
+    fig, (ax,) = slide(
+        "Test error by sex and age  ·  exploratory",
+        f"MAE with {ci}   ·   Age bands in years",
+        left=0.2,
+    )
+    fig.subplots_adjust(bottom=0.22)
+    for i, stats in enumerate(groups.values()):
+        for j, m in enumerate(MODEL_NAMES):
+            dot(i + (j - 1.5) * 0.2, stats[m], m)
+    rows(list(groups))
+    fig.legend(
+        [
+            mpl.lines.Line2D([], [], marker="o", ms=11, ls="", color=c)
+            for c in MODEL_COLORS.values()
+        ],
+        labels,
+        loc="lower center",
+        ncol=4,
+        frameon=False,
+    )
+    save("subgroups")
+
+    fig, axes = slide(
+        "Validation error during tuning",
+        "Dots show completed trials. The step line tracks the best mean fold MAE so far.",
+        cols=3,
+        left=0.09,
+    )
+    for ax, (m, h) in zip(axes, histories.items(), strict=True):
+        x, y = zip(*sorted(h.items()), strict=True)
+        points = ax.scatter(x, y, s=58, color=MODEL_COLORS[m], alpha=0.75)
+        compare(points.get_offsets(), np.column_stack((x, y)))
+        (line,) = ax.step(
+            x, np.minimum.accumulate(y), where="post", color=MODEL_COLORS[m], lw=3
+        )
+        compare(line.get_ydata(), [min(y[: i + 1]) for i in range(len(y))])
+        ax.set_title(MODEL_NAMES[m], pad=14)
+        ax.xaxis.set_major_locator(mpl.ticker.MaxNLocator(integer=True, nbins=5))
+    axes[0].set_ylabel("Mean fold MAE (degrees)")
+    fig.supxlabel("Trial number", y=0.04)
+    save("tuning_history")
+
+    for agreement in (False, True):
+        title = (
+            "Bland–Altman agreement"
+            if agreement
+            else "Predicted and reference lordosis"
+        )
+        note = (
+            "Solid lines show bias. Dashed lines show the limits of agreement."
+            if agreement
+            else "The diagonal marks perfect agreement. The circled case is outside development range."
+        )
+        fig, axes = slide(title, note, 2, 2, left=0.09)
+        for ax, (m, (ref, pred)) in zip(axes, test.items(), strict=True):
+            color = MODEL_COLORS[m]
+            label = MODEL_NAMES[m]
+            if agreement:
+                for key in ("bias", "loa_low", "loa_high"):
+                    v = scores[m][key]["value"]
+                    compare(
+                        ax.axhline(
+                            v, color=INK, ls="-" if key == "bias" else "--"
+                        ).get_ydata()[0],
+                        v,
+                    )
+                points = ax.scatter((ref + pred) / 2, pred - ref, color=color, s=55)
+                a, b = points.get_offsets().T
+                np.testing.assert_allclose([a - b / 2, a + b / 2], [ref, pred])
+                counts["values"] += 2 * len(ref)
+            else:
+                points = ax.scatter(ref, pred, color=color, s=55)
+                compare(points.get_offsets(), np.column_stack((ref, pred)))
+                ax.plot(
+                    [ref.min(), ref.max()],
+                    [ref.min(), ref.max()],
+                    ls="--",
+                    color=INK,
+                    zorder=0,
+                )
+                k = ref.argmin()
+                ax.scatter(
+                    ref[k], pred[k], s=240, facecolors="none", edgecolors=INK, lw=2
+                )
+                label += f"   ·   MAE {scores[m]['mae']['value']:.1f}°"
+            ax.set_title(label, pad=10, color=color)
+            ax.yaxis.set_major_locator(mpl.ticker.MaxNLocator(nbins=4))
+        fig.supxlabel(
+            "Mean of predicted and reference LL (degrees)" if agreement else REFERENCE,
+            y=0.035,
+        )
+        fig.supylabel(ERROR if agreement else "Predicted LL (degrees)", x=0.015)
+        save("bland_altman_grid" if agreement else "test_scatter_grid")
+    return counts

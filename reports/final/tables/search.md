@@ -1,4 +1,4 @@
-Parameter|resnet18|dino_frozen|dino_ft2
+Parameter|ResNet-18|DINOv2 (frozen)|DINOv2 (fine-tuned, 2 blocks)
 ---|---|---|---
 backbone_lr|2e-05–0.0002 (log) → **0.00019948**|—|2e-06–2e-05 (log) → **2.5044e-06**
 batch_size|8, 16 → **8**|8, 16 → **8**|8, 16 → **8**
