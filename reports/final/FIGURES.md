@@ -1,55 +1,57 @@
 # Figures
 
-- [T03_schematic](figures/T03_schematic.png) · [PDF](figures/T03_schematic.pdf) — Synthetic bone and disc mask with the two fitted upper edges. Use on the measurement slide.
-- [T03_distribution](figures/T03_distribution.png) · [PDF](figures/T03_distribution.pdf) — Distribution of automatic angles after geometry checks. Use on the dataset slide.
-- [T05_flow](figures/T05_flow.png) · [PDF](figures/T05_flow.pdf) — Volumes retained at each stage. Geometry exclusions use the first recorded flag per volume.
-- [T05_angles](figures/T05_angles.png) · [PDF](figures/T05_angles.pdf) — Reference angles by split, with identical bins and percentages calculated separately for each set.
-- [mri/T06_augmentation](figures/mri/T06_augmentation.png) · [PDF](figures/mri/T06_augmentation.pdf) — Light augmentation on training slices before ImageNet normalisation. Private slide material.
-- [OOF_train_mean_agreement](figures/OOF_train_mean_agreement.png) · [PDF](figures/OOF_train_mean_agreement.pdf) — train_mean agreement. Dashed lines mark the limits of agreement.
-- [OOF_train_mean_scatter](figures/OOF_train_mean_scatter.png) · [PDF](figures/OOF_train_mean_scatter.pdf) — train_mean · Predictions by reference angle. The diagonal marks perfect agreement.
-- [OOF_train_mean_residual](figures/OOF_train_mean_residual.png) · [PDF](figures/OOF_train_mean_residual.pdf) — train_mean · Signed errors by reference angle. Positive errors indicate overestimation.
-- [OOF_train_mean_folds](figures/OOF_train_mean_folds.png) · [PDF](figures/OOF_train_mean_folds.pdf) — Mean absolute error across validation folds for each predictor.
-- [T08_folds](figures/T08_folds.png) · [PDF](figures/T08_folds.pdf) — Mean absolute error across validation folds for each predictor.
-- [T08_agreement](figures/T08_agreement.png) · [PDF](figures/T08_agreement.pdf) — resnet18 agreement. Dashed lines mark the limits of agreement.
-- [T08_curve_fold0](figures/T08_curve_fold0.png) · [PDF](figures/T08_curve_fold0.pdf) — resnet18 training and validation error by epoch.
-- [T08_curve_fold1](figures/T08_curve_fold1.png) · [PDF](figures/T08_curve_fold1.pdf) — resnet18 training and validation error by epoch.
-- [T08_curve_fold2](figures/T08_curve_fold2.png) · [PDF](figures/T08_curve_fold2.pdf) — resnet18 training and validation error by epoch.
-- [T08_curve_fold3](figures/T08_curve_fold3.png) · [PDF](figures/T08_curve_fold3.pdf) — resnet18 training and validation error by epoch.
-- [T08_curve_fold4](figures/T08_curve_fold4.png) · [PDF](figures/T08_curve_fold4.pdf) — resnet18 training and validation error by epoch.
-- [T09_folds](figures/T09_folds.png) · [PDF](figures/T09_folds.pdf) — Mean absolute error across validation folds for each predictor.
-- [T09_agreement](figures/T09_agreement.png) · [PDF](figures/T09_agreement.pdf) — dino_frozen agreement. Dashed lines mark the limits of agreement.
-- [T09_curve_fold0](figures/T09_curve_fold0.png) · [PDF](figures/T09_curve_fold0.pdf) — dino_frozen training and validation error by epoch.
-- [T09_curve_fold1](figures/T09_curve_fold1.png) · [PDF](figures/T09_curve_fold1.pdf) — dino_frozen training and validation error by epoch.
-- [T09_curve_fold2](figures/T09_curve_fold2.png) · [PDF](figures/T09_curve_fold2.pdf) — dino_frozen training and validation error by epoch.
-- [T09_curve_fold3](figures/T09_curve_fold3.png) · [PDF](figures/T09_curve_fold3.pdf) — dino_frozen training and validation error by epoch.
-- [T09_curve_fold4](figures/T09_curve_fold4.png) · [PDF](figures/T09_curve_fold4.pdf) — dino_frozen training and validation error by epoch.
-- [T10_folds](figures/T10_folds.png) · [PDF](figures/T10_folds.pdf) — Mean absolute error across validation folds for each predictor.
-- [T10_agreement](figures/T10_agreement.png) · [PDF](figures/T10_agreement.pdf) — dino_ft2 agreement. Dashed lines mark the limits of agreement.
-- [T10_curve_fold0](figures/T10_curve_fold0.png) · [PDF](figures/T10_curve_fold0.pdf) — dino_ft2 training and validation error by epoch.
-- [T10_curve_fold1](figures/T10_curve_fold1.png) · [PDF](figures/T10_curve_fold1.pdf) — dino_ft2 training and validation error by epoch.
-- [T10_curve_fold2](figures/T10_curve_fold2.png) · [PDF](figures/T10_curve_fold2.pdf) — dino_ft2 training and validation error by epoch.
-- [T10_curve_fold3](figures/T10_curve_fold3.png) · [PDF](figures/T10_curve_fold3.pdf) — dino_ft2 training and validation error by epoch.
-- [T10_curve_fold4](figures/T10_curve_fold4.png) · [PDF](figures/T10_curve_fold4.pdf) — dino_ft2 training and validation error by epoch.
-- [tuning_history](figures/tuning_history.png) · [PDF](figures/tuning_history.pdf) — Dots show completed trials. Steps show the lowest validation error so far. Pruned trials are omitted.
-- [T12_mae](figures/T12_mae.png) · [PDF](figures/T12_mae.pdf) — Test MAE with 95% patient-group bootstrap intervals. Lower is better.
-- [T12_train_mean_agreement](figures/T12_train_mean_agreement.png) · [PDF](figures/T12_train_mean_agreement.pdf) — train_mean agreement. Dashed lines mark the limits of agreement.
-- [T12_train_mean_scatter](figures/T12_train_mean_scatter.png) · [PDF](figures/T12_train_mean_scatter.pdf) — train_mean · Predictions by reference angle. The diagonal marks perfect agreement.
-- [T12_train_mean_residual](figures/T12_train_mean_residual.png) · [PDF](figures/T12_train_mean_residual.pdf) — train_mean · Signed errors by reference angle. Positive errors indicate overestimation.
-- [T12_resnet18_agreement](figures/T12_resnet18_agreement.png) · [PDF](figures/T12_resnet18_agreement.pdf) — resnet18 agreement. Dashed lines mark the limits of agreement.
-- [T12_resnet18_scatter](figures/T12_resnet18_scatter.png) · [PDF](figures/T12_resnet18_scatter.pdf) — resnet18 · Predictions by reference angle. The diagonal marks perfect agreement.
-- [T12_resnet18_residual](figures/T12_resnet18_residual.png) · [PDF](figures/T12_resnet18_residual.pdf) — resnet18 · Signed errors by reference angle. Positive errors indicate overestimation.
-- [T12_dino_frozen_agreement](figures/T12_dino_frozen_agreement.png) · [PDF](figures/T12_dino_frozen_agreement.pdf) — dino_frozen agreement. Dashed lines mark the limits of agreement.
-- [T12_dino_frozen_scatter](figures/T12_dino_frozen_scatter.png) · [PDF](figures/T12_dino_frozen_scatter.pdf) — dino_frozen · Predictions by reference angle. The diagonal marks perfect agreement.
-- [T12_dino_frozen_residual](figures/T12_dino_frozen_residual.png) · [PDF](figures/T12_dino_frozen_residual.pdf) — dino_frozen · Signed errors by reference angle. Positive errors indicate overestimation.
-- [T12_dino_ft2_agreement](figures/T12_dino_ft2_agreement.png) · [PDF](figures/T12_dino_ft2_agreement.pdf) — dino_ft2 agreement. Dashed lines mark the limits of agreement.
-- [T12_dino_ft2_scatter](figures/T12_dino_ft2_scatter.png) · [PDF](figures/T12_dino_ft2_scatter.pdf) — dino_ft2 · Predictions by reference angle. The diagonal marks perfect agreement.
-- [T12_dino_ft2_residual](figures/T12_dino_ft2_residual.png) · [PDF](figures/T12_dino_ft2_residual.pdf) — dino_ft2 · Signed errors by reference angle. Positive errors indicate overestimation.
-- [mri/T13_resnet18_lowest](figures/mri/T13_resnet18_lowest.png) · [PDF](figures/mri/T13_resnet18_lowest.pdf) — resnet18, lowest absolute error. MRI and fold-averaged maps with scoring regions. Private interpretability slide.
-- [mri/T13_resnet18_median](figures/mri/T13_resnet18_median.png) · [PDF](figures/mri/T13_resnet18_median.pdf) — resnet18, median absolute error. MRI and fold-averaged maps with scoring regions. Private interpretability slide.
-- [mri/T13_resnet18_highest](figures/mri/T13_resnet18_highest.png) · [PDF](figures/mri/T13_resnet18_highest.pdf) — resnet18, highest absolute error. MRI and fold-averaged maps with scoring regions. Private interpretability slide.
-- [mri/T13_dino_frozen_lowest](figures/mri/T13_dino_frozen_lowest.png) · [PDF](figures/mri/T13_dino_frozen_lowest.pdf) — dino_frozen, lowest absolute error. MRI and fold-averaged maps with scoring regions. Private interpretability slide.
-- [mri/T13_dino_frozen_median](figures/mri/T13_dino_frozen_median.png) · [PDF](figures/mri/T13_dino_frozen_median.pdf) — dino_frozen, median absolute error. MRI and fold-averaged maps with scoring regions. Private interpretability slide.
-- [mri/T13_dino_frozen_highest](figures/mri/T13_dino_frozen_highest.png) · [PDF](figures/mri/T13_dino_frozen_highest.pdf) — dino_frozen, highest absolute error. MRI and fold-averaged maps with scoring regions. Private interpretability slide.
-- [mri/T13_dino_ft2_lowest](figures/mri/T13_dino_ft2_lowest.png) · [PDF](figures/mri/T13_dino_ft2_lowest.pdf) — dino_ft2, lowest absolute error. MRI and fold-averaged maps with scoring regions. Private interpretability slide.
-- [mri/T13_dino_ft2_median](figures/mri/T13_dino_ft2_median.png) · [PDF](figures/mri/T13_dino_ft2_median.pdf) — dino_ft2, median absolute error. MRI and fold-averaged maps with scoring regions. Private interpretability slide.
-- [mri/T13_dino_ft2_highest](figures/mri/T13_dino_ft2_highest.png) · [PDF](figures/mri/T13_dino_ft2_highest.pdf) — dino_ft2, highest absolute error. MRI and fold-averaged maps with scoring regions. Private interpretability slide.
+Use the slide suggestions below. MRI panels are private and available only locally.
+
+- [T03_schematic](figures/T03_schematic.png) · [PDF](figures/T03_schematic.pdf) — Synthetic bone and disc mask with the two fitted upper edges. Use on the measurement slide. **Slide · Reference measurement**
+- [T03_distribution](figures/T03_distribution.png) · [PDF](figures/T03_distribution.pdf) — Distribution of automatic angles after geometry checks. Use on the dataset slide. **Slide · Reference measurement**
+- [T05_flow](figures/T05_flow.png) · [PDF](figures/T05_flow.pdf) — Volumes retained at each stage. Geometry exclusions use the first recorded flag per volume. **Slide · Cohort**
+- [T05_angles](figures/T05_angles.png) · [PDF](figures/T05_angles.pdf) — Reference angles by split, with identical bins and percentages calculated separately for each set. **Slide · Cohort**
+- [mri/T06_augmentation](figures/mri/T06_augmentation.png) · [PDF](figures/mri/T06_augmentation.pdf) — Light augmentation on training slices before ImageNet normalisation. Private slide material. **Slide · Image preparation**
+- [OOF_train_mean_agreement](figures/OOF_train_mean_agreement.png) · [PDF](figures/OOF_train_mean_agreement.pdf) — train_mean agreement. Dashed lines mark the limits of agreement. **Slide · Cross-validation**
+- [OOF_train_mean_scatter](figures/OOF_train_mean_scatter.png) · [PDF](figures/OOF_train_mean_scatter.pdf) — train_mean · Predictions by reference angle. The diagonal marks perfect agreement. **Slide · Cross-validation**
+- [OOF_train_mean_residual](figures/OOF_train_mean_residual.png) · [PDF](figures/OOF_train_mean_residual.pdf) — train_mean · Signed errors by reference angle. Positive errors indicate overestimation. **Slide · Cross-validation**
+- [OOF_train_mean_folds](figures/OOF_train_mean_folds.png) · [PDF](figures/OOF_train_mean_folds.pdf) — Mean absolute error across validation folds for each predictor. **Slide · Cross-validation**
+- [T08_folds](figures/T08_folds.png) · [PDF](figures/T08_folds.pdf) — Mean absolute error across validation folds for each predictor. **Slide · Cross-validation**
+- [T08_agreement](figures/T08_agreement.png) · [PDF](figures/T08_agreement.pdf) — resnet18 agreement. Dashed lines mark the limits of agreement. **Slide · Cross-validation**
+- [T08_curve_fold0](figures/T08_curve_fold0.png) · [PDF](figures/T08_curve_fold0.pdf) — resnet18 training and validation error by epoch. **Slide · Cross-validation**
+- [T08_curve_fold1](figures/T08_curve_fold1.png) · [PDF](figures/T08_curve_fold1.pdf) — resnet18 training and validation error by epoch. **Slide · Cross-validation**
+- [T08_curve_fold2](figures/T08_curve_fold2.png) · [PDF](figures/T08_curve_fold2.pdf) — resnet18 training and validation error by epoch. **Slide · Cross-validation**
+- [T08_curve_fold3](figures/T08_curve_fold3.png) · [PDF](figures/T08_curve_fold3.pdf) — resnet18 training and validation error by epoch. **Slide · Cross-validation**
+- [T08_curve_fold4](figures/T08_curve_fold4.png) · [PDF](figures/T08_curve_fold4.pdf) — resnet18 training and validation error by epoch. **Slide · Cross-validation**
+- [T09_folds](figures/T09_folds.png) · [PDF](figures/T09_folds.pdf) — Mean absolute error across validation folds for each predictor. **Slide · Cross-validation**
+- [T09_agreement](figures/T09_agreement.png) · [PDF](figures/T09_agreement.pdf) — dino_frozen agreement. Dashed lines mark the limits of agreement. **Slide · Cross-validation**
+- [T09_curve_fold0](figures/T09_curve_fold0.png) · [PDF](figures/T09_curve_fold0.pdf) — dino_frozen training and validation error by epoch. **Slide · Cross-validation**
+- [T09_curve_fold1](figures/T09_curve_fold1.png) · [PDF](figures/T09_curve_fold1.pdf) — dino_frozen training and validation error by epoch. **Slide · Cross-validation**
+- [T09_curve_fold2](figures/T09_curve_fold2.png) · [PDF](figures/T09_curve_fold2.pdf) — dino_frozen training and validation error by epoch. **Slide · Cross-validation**
+- [T09_curve_fold3](figures/T09_curve_fold3.png) · [PDF](figures/T09_curve_fold3.pdf) — dino_frozen training and validation error by epoch. **Slide · Cross-validation**
+- [T09_curve_fold4](figures/T09_curve_fold4.png) · [PDF](figures/T09_curve_fold4.pdf) — dino_frozen training and validation error by epoch. **Slide · Cross-validation**
+- [T10_folds](figures/T10_folds.png) · [PDF](figures/T10_folds.pdf) — Mean absolute error across validation folds for each predictor. **Slide · Cross-validation**
+- [T10_agreement](figures/T10_agreement.png) · [PDF](figures/T10_agreement.pdf) — dino_ft2 agreement. Dashed lines mark the limits of agreement. **Slide · Cross-validation**
+- [T10_curve_fold0](figures/T10_curve_fold0.png) · [PDF](figures/T10_curve_fold0.pdf) — dino_ft2 training and validation error by epoch. **Slide · Cross-validation**
+- [T10_curve_fold1](figures/T10_curve_fold1.png) · [PDF](figures/T10_curve_fold1.pdf) — dino_ft2 training and validation error by epoch. **Slide · Cross-validation**
+- [T10_curve_fold2](figures/T10_curve_fold2.png) · [PDF](figures/T10_curve_fold2.pdf) — dino_ft2 training and validation error by epoch. **Slide · Cross-validation**
+- [T10_curve_fold3](figures/T10_curve_fold3.png) · [PDF](figures/T10_curve_fold3.pdf) — dino_ft2 training and validation error by epoch. **Slide · Cross-validation**
+- [T10_curve_fold4](figures/T10_curve_fold4.png) · [PDF](figures/T10_curve_fold4.pdf) — dino_ft2 training and validation error by epoch. **Slide · Cross-validation**
+- [tuning_history](figures/tuning_history.png) · [PDF](figures/tuning_history.pdf) — Dots show completed trials. Steps show the lowest validation error so far. Pruned trials are omitted. **Slide · Hyperparameter search**
+- [T12_mae](figures/T12_mae.png) · [PDF](figures/T12_mae.pdf) — Test MAE with 95% patient-group bootstrap intervals. Lower is better. **Slide · Held-out performance**
+- [T12_train_mean_agreement](figures/T12_train_mean_agreement.png) · [PDF](figures/T12_train_mean_agreement.pdf) — train_mean agreement. Dashed lines mark the limits of agreement. **Slide · Held-out performance**
+- [T12_train_mean_scatter](figures/T12_train_mean_scatter.png) · [PDF](figures/T12_train_mean_scatter.pdf) — train_mean · Predictions by reference angle. The diagonal marks perfect agreement. **Slide · Held-out performance**
+- [T12_train_mean_residual](figures/T12_train_mean_residual.png) · [PDF](figures/T12_train_mean_residual.pdf) — train_mean · Signed errors by reference angle. Positive errors indicate overestimation. **Slide · Held-out performance**
+- [T12_resnet18_agreement](figures/T12_resnet18_agreement.png) · [PDF](figures/T12_resnet18_agreement.pdf) — resnet18 agreement. Dashed lines mark the limits of agreement. **Slide · Held-out performance**
+- [T12_resnet18_scatter](figures/T12_resnet18_scatter.png) · [PDF](figures/T12_resnet18_scatter.pdf) — resnet18 · Predictions by reference angle. The diagonal marks perfect agreement. **Slide · Held-out performance**
+- [T12_resnet18_residual](figures/T12_resnet18_residual.png) · [PDF](figures/T12_resnet18_residual.pdf) — resnet18 · Signed errors by reference angle. Positive errors indicate overestimation. **Slide · Held-out performance**
+- [T12_dino_frozen_agreement](figures/T12_dino_frozen_agreement.png) · [PDF](figures/T12_dino_frozen_agreement.pdf) — dino_frozen agreement. Dashed lines mark the limits of agreement. **Slide · Held-out performance**
+- [T12_dino_frozen_scatter](figures/T12_dino_frozen_scatter.png) · [PDF](figures/T12_dino_frozen_scatter.pdf) — dino_frozen · Predictions by reference angle. The diagonal marks perfect agreement. **Slide · Held-out performance**
+- [T12_dino_frozen_residual](figures/T12_dino_frozen_residual.png) · [PDF](figures/T12_dino_frozen_residual.pdf) — dino_frozen · Signed errors by reference angle. Positive errors indicate overestimation. **Slide · Held-out performance**
+- [T12_dino_ft2_agreement](figures/T12_dino_ft2_agreement.png) · [PDF](figures/T12_dino_ft2_agreement.pdf) — dino_ft2 agreement. Dashed lines mark the limits of agreement. **Slide · Held-out performance**
+- [T12_dino_ft2_scatter](figures/T12_dino_ft2_scatter.png) · [PDF](figures/T12_dino_ft2_scatter.pdf) — dino_ft2 · Predictions by reference angle. The diagonal marks perfect agreement. **Slide · Held-out performance**
+- [T12_dino_ft2_residual](figures/T12_dino_ft2_residual.png) · [PDF](figures/T12_dino_ft2_residual.pdf) — dino_ft2 · Signed errors by reference angle. Positive errors indicate overestimation. **Slide · Held-out performance**
+- [mri/T13_resnet18_lowest](figures/mri/T13_resnet18_lowest.png) · [PDF](figures/mri/T13_resnet18_lowest.pdf) — resnet18, lowest absolute error. MRI and fold-averaged maps with scoring regions. Private interpretability slide. **Slide · Interpretability**
+- [mri/T13_resnet18_median](figures/mri/T13_resnet18_median.png) · [PDF](figures/mri/T13_resnet18_median.pdf) — resnet18, median absolute error. MRI and fold-averaged maps with scoring regions. Private interpretability slide. **Slide · Interpretability**
+- [mri/T13_resnet18_highest](figures/mri/T13_resnet18_highest.png) · [PDF](figures/mri/T13_resnet18_highest.pdf) — resnet18, highest absolute error. MRI and fold-averaged maps with scoring regions. Private interpretability slide. **Slide · Interpretability**
+- [mri/T13_dino_frozen_lowest](figures/mri/T13_dino_frozen_lowest.png) · [PDF](figures/mri/T13_dino_frozen_lowest.pdf) — dino_frozen, lowest absolute error. MRI and fold-averaged maps with scoring regions. Private interpretability slide. **Slide · Interpretability**
+- [mri/T13_dino_frozen_median](figures/mri/T13_dino_frozen_median.png) · [PDF](figures/mri/T13_dino_frozen_median.pdf) — dino_frozen, median absolute error. MRI and fold-averaged maps with scoring regions. Private interpretability slide. **Slide · Interpretability**
+- [mri/T13_dino_frozen_highest](figures/mri/T13_dino_frozen_highest.png) · [PDF](figures/mri/T13_dino_frozen_highest.pdf) — dino_frozen, highest absolute error. MRI and fold-averaged maps with scoring regions. Private interpretability slide. **Slide · Interpretability**
+- [mri/T13_dino_ft2_lowest](figures/mri/T13_dino_ft2_lowest.png) · [PDF](figures/mri/T13_dino_ft2_lowest.pdf) — dino_ft2, lowest absolute error. MRI and fold-averaged maps with scoring regions. Private interpretability slide. **Slide · Interpretability**
+- [mri/T13_dino_ft2_median](figures/mri/T13_dino_ft2_median.png) · [PDF](figures/mri/T13_dino_ft2_median.pdf) — dino_ft2, median absolute error. MRI and fold-averaged maps with scoring regions. Private interpretability slide. **Slide · Interpretability**
+- [mri/T13_dino_ft2_highest](figures/mri/T13_dino_ft2_highest.png) · [PDF](figures/mri/T13_dino_ft2_highest.pdf) — dino_ft2, highest absolute error. MRI and fold-averaged maps with scoring regions. Private interpretability slide. **Slide · Interpretability**
