@@ -2,6 +2,8 @@
 
 import argparse
 import json
+import re
+import subprocess
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -28,7 +30,22 @@ def audit(dev: pd.DataFrame, mode: str, summary: dict) -> tuple[dict, pd.DataFra
     info = read(root / "run.json")
     cfg = summary["config"]
     assert (root / "DONE").is_file()
-    assert info["config"] == cfg and info["git_commit"] == summary["git_commit"]
+    assert info["config"] == cfg
+    start, end = info["git_commit"], summary["git_commit"]
+    if start != end:
+        # A long run can span planning edits. Reject any other tracked changes.
+        assert all(re.fullmatch(r"[0-9a-f]{40}", sha) for sha in (start, end))
+        subprocess.run(
+            ["git", "merge-base", "--is-ancestor", start, end],
+            cwd=PROJECT_ROOT,
+            check=True,
+        )
+        paths = subprocess.check_output(
+            ["git", "log", "-m", "--format=", "--name-only", f"{start}..{end}"],
+            cwd=PROJECT_ROOT,
+            text=True,
+        )
+        assert set(paths.split()) == {"TASKS.md"}, "Run inputs may have changed"
     assert info["development"] == dev[["alias", "fold", "subject_group", "LL"]].to_dict(
         "records"
     )
@@ -137,6 +154,13 @@ def main() -> None:
     real, folds = audit(dev, "original", summary)
     control = dev.assign(LL=np.random.default_rng(cfg["seed"]).permutation(dev.LL))
     shuffled, other = audit(control, "shuffled", summary)
+    provenance = f"commit `{summary['git_commit'][:10]}`"
+    starts = [
+        read(root / mode / "run.json")["git_commit"]
+        for mode in ("original", "shuffled")
+    ]
+    if any(sha != summary["git_commit"] for sha in starts):
+        provenance = f"original `{starts[0][:10]}`, shuffled `{starts[1][:10]}`, finish `{summary['git_commit'][:10]}`. Only TASKS.md changed."
     delta = shuffled["mae_minus_train_mean"]
     if delta["ci"][1] < 0:
         raise ValueError("Shuffled labels clearly beat the baseline")
@@ -302,7 +326,7 @@ Regenerate with `{command}` after saving the test results with `uv run pytest -q
 
 | Check | Result | Evidence |
 |---|---|---|
-| Completion and provenance | PASS | Both conditions finished in {summary["seconds"]:.1f} s combined, seed {cfg["seed"]}, commit `{summary["git_commit"][:10]}` |
+| Completion and provenance | PASS | Both conditions finished in {summary["seconds"]:.1f} s combined, seed {cfg["seed"]}, {provenance} |
 | Frozen groups, training membership and OOF coverage | PASS | {len(dev)} unique patients per condition, no test aliases or group overlap |
 | Training-only mean and SD, checkpoint epoch, logs and prediction errors | PASS | {len(folds) + len(other)} checkpoints, {folds.epochs.sum() + other.epochs.sum()} epochs |
 | Recomputed fold and pooled scores including intervals | PASS | {len(folds) + len(other)} folds and both pooled results match |

@@ -185,13 +185,16 @@ Because the backbone is frozen, **cache the patch features once per image (no au
 ---
  
 ## T10 — DINOv2 ViT-B/14, last 2 blocks fine-tuned
-Status: todo
+Status: done
 **Do:** same model as T09, but the last 2 transformer blocks (+ final layer norm) are trainable (lr 1e-5), head lr 1e-3, light augmentation, on-the-fly (no feature cache). Gradient checkpointing if VRAM requires it.
 **Same CV protocol, sanity checks and report structure as T08** → `reports/T10_dino_ft2_cv.md`.
 **Notes:**
 - Added on-the-fly fine-tuning, optimizer coverage tests and checkpoint verification in the shared CV report. Kept T09's pinned revision and dropout. Batch 16 fit without gradient checkpointing.
 - Used cmd.exe with the T03 settings and `HF_HOME=%CD%\cache\hf`. Ran `uv run python -m lordosis.cv --config configs/dino_ft2.yaml --smoke --restart`. Both conditions used 16 training and 5 validation images and completed 2 updates each. Peak GPU allocation was 2205.0 MiB. Checked saved memberships, training scales and restored MAEs. All 38 trainable backbone tensors changed in each checkpoint and every frozen tensor matched the pretrained weights.
-- Ran `uv run ruff format .`, `uv run ruff check --fix .`, `uv run pytest -q -o junit_family=legacy --junitxml=runs/t10_tests.xml` (65 passed), `git diff --check` and `git status --short -uall`. Pending full run `uv run python -m lordosis.cv --config configs/dino_ft2.yaml`, then `uv run python -m lordosis.cv_report --model dino_ft2`.
+- Ran `uv run ruff format .`, `uv run ruff check --fix .`, `uv run pytest -q -o junit_family=legacy --junitxml=runs/t10_tests.xml` (65 passed), `git diff --check` and `git status --short -uall`. Repeated after the full run.
+- Pipeline ran `uv run python -m lordosis.cv --config configs/dino_ft2.yaml` in 15804.2 s including Hugging Face rate-limit waits. All 219 epoch entries in `runs/logs/T10_cv_20261217_210147.log` matched the fold CSVs.
+- The initial provenance check caught different commits during training. Verified with `git log --name-only --oneline ee526ca..6bd6689` that only T11 planning notes changed. Updated the report generator to verify ancestry and allow only TASKS.md changes between differing revisions. With the same settings plus `HF_HUB_OFFLINE=1`, reran `uv run python -m lordosis.cv_report --model dino_ft2`. Verified 10 checkpoints and exported 7 PNG/PDF pairs.
+- Across 92 development patients MAE was 5.5° versus 6.9° for the training mean. Validation exceeded clean training MAE by 3.1° on average. Shuffled MAE was 7.8° versus 7.0° with no leakage alarm.
  
 ---
  

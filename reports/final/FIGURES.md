@@ -23,3 +23,10 @@
 - [T09_curve_fold2](figures/T09_curve_fold2.png) · [PDF](figures/T09_curve_fold2.pdf) — dino_frozen training and validation error by epoch.
 - [T09_curve_fold3](figures/T09_curve_fold3.png) · [PDF](figures/T09_curve_fold3.pdf) — dino_frozen training and validation error by epoch.
 - [T09_curve_fold4](figures/T09_curve_fold4.png) · [PDF](figures/T09_curve_fold4.pdf) — dino_frozen training and validation error by epoch.
+- [T10_folds](figures/T10_folds.png) · [PDF](figures/T10_folds.pdf) — Mean absolute error across validation folds for each predictor.
+- [T10_agreement](figures/T10_agreement.png) · [PDF](figures/T10_agreement.pdf) — dino_ft2 agreement. Dashed lines mark the limits of agreement.
+- [T10_curve_fold0](figures/T10_curve_fold0.png) · [PDF](figures/T10_curve_fold0.pdf) — dino_ft2 training and validation error by epoch.
+- [T10_curve_fold1](figures/T10_curve_fold1.png) · [PDF](figures/T10_curve_fold1.pdf) — dino_ft2 training and validation error by epoch.
+- [T10_curve_fold2](figures/T10_curve_fold2.png) · [PDF](figures/T10_curve_fold2.pdf) — dino_ft2 training and validation error by epoch.
+- [T10_curve_fold3](figures/T10_curve_fold3.png) · [PDF](figures/T10_curve_fold3.pdf) — dino_ft2 training and validation error by epoch.
+- [T10_curve_fold4](figures/T10_curve_fold4.png) · [PDF](figures/T10_curve_fold4.pdf) — dino_ft2 training and validation error by epoch.
