@@ -1,4 +1,4 @@
-"""Evaluate complete development OOF CSVs with alias, fold and pred columns."""
+"""Evaluate development predictions or run the locked final ensembles."""
 
 import argparse
 import hashlib
@@ -146,7 +146,23 @@ def main() -> None:
     parser.add_argument(
         "--model", choices=list(plotting.MODEL_COLORS), default="train_mean"
     )
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--final", action="store_true")
+    mode.add_argument("--smoke", action="store_true")
+    parser.add_argument("--force", action="store_true")
+    parser.add_argument("--reason", default="")
     args = parser.parse_args()
+    if (args.force or args.reason) and not (
+        args.final and args.force and args.reason.strip()
+    ):
+        parser.error("Overrides require --final --force --reason")
+    if args.final or args.smoke:
+        if args.predictions or args.model != "train_mean":
+            parser.error("Ensemble evaluation always runs all predictors")
+        from lordosis.final_eval import run
+
+        run(final=args.final, force=args.force, reason=args.reason)
+        return
     if args.predictions and not args.predictions.resolve().is_relative_to(
         RUNS.resolve()
     ):

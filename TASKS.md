@@ -231,6 +231,10 @@ Status: todo
 **Report [TRIPOD 12e, 12g, 23a, 23b, 14]:** `reports/T12_test_results.md`.
 **Checks:** `runs/TEST_USED.jsonl` has exactly one entry per model; the test aliases evaluated match `splits.csv` exactly.
 **Notes:**
+- Prepared locked inference and group bootstrap summaries. Used cmd.exe with the T11 smoke settings and `HF_HUB_OFFLINE=1`. Ran `uv run python -m lordosis.evaluate --smoke` on the first 8 validation images of fold 0. All 3 predictors reproduced saved predictions exactly. Preflight checked training membership and scaling for all 15 refit checkpoints.
+- Ran `uv run ruff format .`, `uv run ruff check --fix .`, `uv run pytest -q --tb=short -o junit_family=legacy --junitxml=runs/T12_tests.xml` and `git diff --check`. All 69 tests passed.
+- Before test access, set the scanner comparison minimum to 5 groups per side, excluding missing scanner names. Merge sparse age bands with the adjacent band, preserving the larger outer band where possible. Count missing values separately.
+- Requested `uv run python -m lordosis.evaluate --final` from the pipeline. After completion, verify runs/T12 and the log, then generate the figures and report from saved outputs only.
  
 ---
  
