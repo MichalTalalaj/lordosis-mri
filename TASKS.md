@@ -222,7 +222,7 @@ Status: done
 ---
  
 ## T12 — Final test evaluation (single use of the test set)
-Status: todo
+Status: done
 **Do:**
 - For each model, the final predictor = **the average of its 5 tuned fold models (ensemble)**. No retraining on test, nothing changes after looking at test.
 - `uv run python -m lordosis.evaluate --final` for: mean baseline, ResNet-18, DINO-frozen, DINO-ft2. This writes the test-lock log.
@@ -234,7 +234,9 @@ Status: todo
 - Prepared locked inference and group bootstrap summaries. Used cmd.exe with the T11 smoke settings and `HF_HUB_OFFLINE=1`. Ran `uv run python -m lordosis.evaluate --smoke` on the first 8 validation images of fold 0. All 3 predictors reproduced saved predictions exactly. Preflight checked training membership and scaling for all 15 refit checkpoints.
 - Ran `uv run ruff format .`, `uv run ruff check --fix .`, `uv run pytest -q --tb=short -o junit_family=legacy --junitxml=runs/T12_tests.xml` and `git diff --check`. All 69 tests passed.
 - Before test access, set the scanner comparison minimum to 5 groups per side, excluding missing scanner names. Merge sparse age bands with the adjacent band, preserving the larger outer band where possible. Count missing values separately.
-- Requested `uv run python -m lordosis.evaluate --final` from the pipeline. After completion, verify runs/T12 and the log, then generate the figures and report from saved outputs only.
+- Pipeline ran `uv run python -m lordosis.evaluate --final` once. PowerShell labelled weight-loading progress NativeCommandError, but the DONE marker was present and all saved results reproduced. Verified one unforced entry per predictor and exact coverage of 23 test groups.
+- Repeated the checks above with the same environment and ran `uv run python -m lordosis.final_report` to regenerate the report and 13 PNG/PDF figure pairs from saved outputs. The report uses the pytest XML above. No repeat inference.
+- Test MAE was 5.2° for ResNet-18, 6.1° for frozen DINO, 6.4° for fine-tuned DINO and 7.4° for the training mean. All 21 known scanners were Ingenia with 2 missing, so no scanner comparison was possible.
  
 ---
  

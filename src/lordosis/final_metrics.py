@@ -35,6 +35,14 @@ def age_bands(rows: pd.DataFrame) -> pd.Series:
 
 
 def summarize(root: Path, selected: pd.DataFrame, configs: dict, final: bool) -> None:
+    """Save validated summaries alongside predictions."""
+    summary = calculate(root, selected, configs, final)
+    (root / "metrics.json").write_text(
+        json.dumps(summary, indent=2, allow_nan=False), encoding="utf-8"
+    )
+
+
+def calculate(root: Path, selected: pd.DataFrame, configs: dict, final: bool) -> dict:
     """Validate coverage from disk, including all constituent predictions."""
     table = pd.read_csv(root / "cohort.csv", dtype={"subject_group": str})
     keys = ["alias", "subject_group"]
@@ -104,6 +112,4 @@ def summarize(root: Path, selected: pd.DataFrame, configs: dict, final: bool) ->
     summary.update(
         groups=table.subject_group.nunique(), volumes=len(table), subgroups=subgroups
     )
-    (root / "metrics.json").write_text(
-        json.dumps(summary, indent=2, allow_nan=False), encoding="utf-8"
-    )
+    return summary

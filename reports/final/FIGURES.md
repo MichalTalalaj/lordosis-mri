@@ -31,3 +31,16 @@
 - [T10_curve_fold3](figures/T10_curve_fold3.png) · [PDF](figures/T10_curve_fold3.pdf) — dino_ft2 training and validation error by epoch.
 - [T10_curve_fold4](figures/T10_curve_fold4.png) · [PDF](figures/T10_curve_fold4.pdf) — dino_ft2 training and validation error by epoch.
 - [tuning_history](figures/tuning_history.png) · [PDF](figures/tuning_history.pdf) — Dots show completed trials. Steps show the lowest validation error so far. Pruned trials are omitted.
+- [T12_mae](figures/T12_mae.png) · [PDF](figures/T12_mae.pdf) — Test MAE with 95% patient-group bootstrap intervals. Lower is better.
+- [T12_train_mean_agreement](figures/T12_train_mean_agreement.png) · [PDF](figures/T12_train_mean_agreement.pdf) — train_mean agreement. Dashed lines mark the limits of agreement.
+- [T12_train_mean_scatter](figures/T12_train_mean_scatter.png) · [PDF](figures/T12_train_mean_scatter.pdf) — train_mean · Predictions by reference angle. The diagonal marks perfect agreement.
+- [T12_train_mean_residual](figures/T12_train_mean_residual.png) · [PDF](figures/T12_train_mean_residual.pdf) — train_mean · Signed errors by reference angle. Positive errors indicate overestimation.
+- [T12_resnet18_agreement](figures/T12_resnet18_agreement.png) · [PDF](figures/T12_resnet18_agreement.pdf) — resnet18 agreement. Dashed lines mark the limits of agreement.
+- [T12_resnet18_scatter](figures/T12_resnet18_scatter.png) · [PDF](figures/T12_resnet18_scatter.pdf) — resnet18 · Predictions by reference angle. The diagonal marks perfect agreement.
+- [T12_resnet18_residual](figures/T12_resnet18_residual.png) · [PDF](figures/T12_resnet18_residual.pdf) — resnet18 · Signed errors by reference angle. Positive errors indicate overestimation.
+- [T12_dino_frozen_agreement](figures/T12_dino_frozen_agreement.png) · [PDF](figures/T12_dino_frozen_agreement.pdf) — dino_frozen agreement. Dashed lines mark the limits of agreement.
+- [T12_dino_frozen_scatter](figures/T12_dino_frozen_scatter.png) · [PDF](figures/T12_dino_frozen_scatter.pdf) — dino_frozen · Predictions by reference angle. The diagonal marks perfect agreement.
+- [T12_dino_frozen_residual](figures/T12_dino_frozen_residual.png) · [PDF](figures/T12_dino_frozen_residual.pdf) — dino_frozen · Signed errors by reference angle. Positive errors indicate overestimation.
+- [T12_dino_ft2_agreement](figures/T12_dino_ft2_agreement.png) · [PDF](figures/T12_dino_ft2_agreement.pdf) — dino_ft2 agreement. Dashed lines mark the limits of agreement.
+- [T12_dino_ft2_scatter](figures/T12_dino_ft2_scatter.png) · [PDF](figures/T12_dino_ft2_scatter.pdf) — dino_ft2 · Predictions by reference angle. The diagonal marks perfect agreement.
+- [T12_dino_ft2_residual](figures/T12_dino_ft2_residual.png) · [PDF](figures/T12_dino_ft2_residual.pdf) — dino_ft2 · Signed errors by reference angle. Positive errors indicate overestimation.

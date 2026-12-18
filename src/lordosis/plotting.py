@@ -356,6 +356,30 @@ REFERENCE = "Reference LL (degrees)"
 
 
 @mpl.rc_context(STYLE)
+def test_mae(scores: dict, confidence: float) -> None:
+    """Compare held-out errors with group bootstrap intervals."""
+    fig = Figure(figsize=(8, 4), layout="constrained")
+    ax = fig.subplots()
+    for i, (model, stats) in enumerate(scores.items()):
+        mae = stats["mae"]
+        color = MODEL_COLORS[model]
+        ax.hlines(i, *mae["ci"], color=color, linewidth=3)
+        ax.plot(mae["value"], i, "o", color=color, markersize=10)
+    ax.set_yticks(range(len(scores)), list(scores))
+    ax.invert_yaxis()
+    ax.set_xlim(left=0)
+    ax.set(
+        xlabel="Mean absolute error (degrees)",
+        title=f"Test error with {confidence:.0%} confidence intervals",
+    )
+    publish(
+        fig,
+        "T12_mae",
+        f"Test MAE with {confidence:.0%} patient-group bootstrap intervals. Lower is better.",
+    )
+
+
+@mpl.rc_context(STYLE)
 def tuning_history(histories: dict[str, dict[int, float]]) -> None:
     """Plot completed trials on separate trial scales with shared error limits."""
     fig = Figure(figsize=(12, 4), layout="constrained")
