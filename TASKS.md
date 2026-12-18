@@ -211,6 +211,9 @@ Status: todo
 **Report [TRIPOD 12c, 21]:** `reports/T11_tuning.md` with the search space table, number of trials, best values, an optimisation history plot, and default vs tuned CV MAE. Note: CV scores used for tuning are optimistic, and the honest estimate is the test set (T12).
 **Checks:** the test set is never loaded (assert); `configs/final/` exists for all 3 models.
 **Notes:**
+- Implemented resumable SQLite studies, fold-level pruning, offline weight reuse, frozen feature selection and a separate winning CV refit under `runs/optuna/<model>/oof`. Kept the T09 no-augmentation exception for cached grids. Smoke outputs stay under `runs/optuna_smoke`.
+- Ran `uv run python -m lordosis.tune --model resnet18 --smoke`, `uv run python -m lordosis.tune --model dino_frozen --smoke` and `uv run python -m lordosis.tune --model dino_ft2 --smoke`. Used cmd.exe with T03 settings except `UV_CACHE_DIR=cache\uv`, plus `UV_OFFLINE=1` and `HF_HOME=%CD%\cache\hf`. Ran `uv run python runs/t11_verify.py` (local audit), `uv run pytest --tb=short -q`, `uv run ruff format .`, `uv run ruff check --fix .` and `git diff --check`.
+- Verified 6 completed trials, 3 refits, 16 train and 5 validation aliases per smoke fold, 84 valid cached grids and SQLite reuse. Compared warmed epochs on the full first development fold. Isolated ResNet timing fell from 0.79 to 0.68 s with identical errors. DINO-ft2 took 1.72 s and compute dominated, so kept its loader. DINO-ft2 smoke refit MAE differed from the winning trial by less than 0.001°. Full studies, final configs and report pending. First request is `uv run python -m lordosis.tune --model resnet18`.
  
 ---
  

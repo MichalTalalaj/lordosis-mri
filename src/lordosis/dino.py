@@ -1,5 +1,8 @@
 """DINOv2 patch extraction and spatial regression head."""
 
+import os
+from copy import deepcopy
+from functools import lru_cache
 from hashlib import sha256
 from pathlib import Path
 from time import perf_counter
@@ -17,19 +20,22 @@ CACHE = PROJECT_ROOT / "cache"
 SHAPE = (768, 37, 37)
 
 
-def head(dropout: float) -> nn.Sequential:
+LAYERS = ("last", "fourth", "eighth", "mean4")
+
+
+def head(dropout: float, width: int = 256) -> nn.Sequential:
     """Regress one standardized angle from a spatial patch grid."""
     return nn.Sequential(
-        nn.Conv2d(768, 256, 3, padding=1),
-        nn.BatchNorm2d(256),
+        nn.Conv2d(768, width, 3, padding=1),
+        nn.BatchNorm2d(width),
         nn.ReLU(),
-        nn.Conv2d(256, 128, 3, stride=2, padding=1),
-        nn.BatchNorm2d(128),
+        nn.Conv2d(width, width // 2, 3, stride=2, padding=1),
+        nn.BatchNorm2d(width // 2),
         nn.ReLU(),
         nn.AdaptiveAvgPool2d(1),
         nn.Flatten(),
         nn.Dropout(dropout),
-        nn.Linear(128, 1),
+        nn.Linear(width // 2, 1),
     )
 
 
@@ -45,11 +51,18 @@ def patches(backbone: nn.Module, images: torch.Tensor) -> torch.Tensor:
 
 def pretrained(cfg: dict) -> nn.Module:
     """Load the pinned ViT from the shared model cache."""
+    return deepcopy(_base(cfg["revision"]))
+
+
+@lru_cache(maxsize=1)
+def _base(revision: str) -> nn.Module:
+    os.environ["HF_HUB_OFFLINE"] = "1"
     from transformers import Dinov2Model
 
     return Dinov2Model.from_pretrained(
         "facebook/dinov2-base",
-        revision=cfg["revision"],
+        revision=revision,
+        local_files_only=True,
         cache_dir=str(CACHE / "hf/hub"),
     )
 
@@ -62,7 +75,7 @@ class FineTuned(nn.Module):
         self.backbone = pretrained(cfg).requires_grad_(False)
         self.backbone.encoder.layer[-2:].requires_grad_(True)
         self.backbone.layernorm.requires_grad_(True)
-        self.fc = head(cfg["dropout"])
+        self.fc = head(cfg["dropout"], cfg.get("width", 256))
 
     def forward(self, images: torch.Tensor) -> torch.Tensor:
         return self.fc(patches(self.backbone, images))
@@ -71,7 +84,52 @@ class FineTuned(nn.Module):
 def feature_path(alias: str, cfg: dict) -> Path:
     """Invalidate features when the slice or pretrained revision changes."""
     digest = sha256((SLICES / f"{alias}.npy").read_bytes()).hexdigest()
-    return CACHE / "dino_v1" / cfg["revision"] / f"{alias}_{digest}.npy"
+    folder = CACHE / "dino_v1" / cfg["revision"]
+    if cfg.get("layer", "last") != "last":
+        folder = folder / cfg["layer"]
+    return folder / f"{alias}_{digest}.npy"
+
+
+def layer_grid(states: tuple, layer: str, norm: nn.Module) -> torch.Tensor:
+    """Apply the same output normalization to each selected block."""
+    indices = {"fourth": [-4], "eighth": [-8], "mean4": range(-4, 0), "last": [-1]}
+    tokens = torch.stack([norm(states[i][:, 1:]) for i in indices[layer]]).mean(0)
+    return tokens.transpose(1, 2).reshape(-1, *SHAPE)
+
+
+@torch.no_grad()
+def prepare_layers(rows: pd.DataFrame, cfg: dict) -> dict:
+    """Share one offline forward pass across missing layers for each image."""
+    if (
+        cfg["augment"] != "none"
+        or cfg["size"] != 518
+        or not rows.split.eq("train").all()
+    ):
+        raise ValueError("Expected unaugmented development images at 518")
+    backbone = None
+    counts = dict.fromkeys(LAYERS, 0)
+    for alias in rows.alias:
+        paths = {name: feature_path(alias, dict(cfg, layer=name)) for name in LAYERS}
+        states = None
+        for name, path in paths.items():
+            if path.exists():
+                load_feature(path)
+                continue
+            if backbone is None:
+                backbone = pretrained(cfg).requires_grad_(False).eval().cuda()
+            if states is None:
+                image = model_input(np.load(SLICES / f"{alias}.npy"), 518)
+                states = backbone(
+                    pixel_values=image[None].cuda(), output_hidden_states=True
+                ).hidden_states
+            grid = layer_grid(states, name, backbone.layernorm)[0]
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_suffix(".tmp.npy")
+            np.save(tmp, grid.cpu().numpy())
+            load_feature(tmp)
+            tmp.replace(path)
+            counts[name] += 1
+    return counts
 
 
 def load_feature(path: Path) -> torch.Tensor:

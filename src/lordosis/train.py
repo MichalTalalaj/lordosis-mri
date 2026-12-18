@@ -1,6 +1,7 @@
 """Fit one development fold and restore the lowest validation MAE checkpoint."""
 
 import random
+from functools import cache
 from pathlib import Path
 from time import perf_counter
 from typing import TextIO
@@ -17,19 +18,28 @@ from lordosis.config import PROJECT_ROOT
 from lordosis.data import LordosisDataset
 
 
+@cache
+def _resnet_weights() -> dict:
+    """Keep immutable CPU weights and copy them into each fresh network."""
+    torch.hub.set_dir(str(PROJECT_ROOT / "cache/torch"))
+    return ResNet18_Weights.DEFAULT.get_state_dict(progress=False, check_hash=True)
+
+
 def build_model(cfg: dict) -> tuple[nn.Module, torch.optim.Optimizer]:
     """Use separate AdamW rates for pretrained layers and the new head."""
     if cfg["model"] == "dino_frozen":
-        model = dino.head(cfg["dropout"]).cuda()
+        model = dino.head(cfg["dropout"], cfg.get("width", 256)).cuda()
         return model, torch.optim.AdamW(
             model.parameters(), lr=cfg["head_lr"], weight_decay=cfg["weight_decay"]
         )
     if cfg["model"] == "dino_ft2":
         model = dino.FineTuned(cfg)
     elif cfg["model"] == "resnet18":
-        torch.hub.set_dir(str(PROJECT_ROOT / "cache/torch"))
-        model = resnet18(weights=ResNet18_Weights.DEFAULT)
+        model = resnet18(weights=None)
+        model.load_state_dict(_resnet_weights())
         model.fc = nn.Linear(model.fc.in_features, 1)
+        if cfg.get("dropout"):
+            model.fc = nn.Sequential(nn.Dropout(cfg["dropout"]), model.fc)
     else:
         raise ValueError("Unknown model")
     model.cuda()
@@ -81,9 +91,18 @@ def mae(frame: pd.DataFrame) -> float:
 
 
 def fit_fold(
-    train: pd.DataFrame, val: pd.DataFrame, k: int, cfg: dict, folder: Path, log: TextIO
+    train: pd.DataFrame,
+    val: pd.DataFrame,
+    k: int,
+    cfg: dict,
+    folder: Path,
+    log: TextIO,
+    *,
+    search: bool = False,
 ) -> dict:
     """Train with AMP and log online training and held-fold errors."""
+    if "threads" in cfg:
+        torch.set_num_threads(cfg["threads"])
     seed = cfg["seed"] + k
     random.seed(seed)
     np.random.seed(seed)
@@ -97,7 +116,11 @@ def fit_fold(
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, epochs)
     amp = cfg["amp"]
     scaler = torch.amp.GradScaler("cuda", enabled=amp, init_scale=1024)
-    loss_fn = nn.SmoothL1Loss()
+    loss_fn = (
+        nn.MSELoss()
+        if cfg.get("loss") == "mse"
+        else nn.SmoothL1Loss(beta=cfg.get("beta", 1.0))
+    )
 
     def loader(rows: pd.DataFrame, training: bool = False) -> DataLoader:
         dataset = (
@@ -116,6 +139,7 @@ def fit_fold(
             batch_size=cfg["batch_size"],
             shuffle=training,
             num_workers=cfg["num_workers"],
+            pin_memory=cfg.get("pin_memory", False),
         )
 
     batches = loader(train, True)
@@ -129,7 +153,11 @@ def fit_fold(
         error = 0.0
         updates = 0
         tick = perf_counter()
+        wait = compute = 0.0
+        last = tick
         for images, targets, _ in batches:
+            ready = perf_counter()
+            wait += ready - last
             targets = targets.float().cuda()
             optimizer.zero_grad(set_to_none=True)
             with torch.autocast("cuda", enabled=amp):
@@ -141,14 +169,18 @@ def fit_fold(
             scaler.update()
             updates += int(scaler.get_scale() >= scale)
             error += (pred.detach().float() * sd + mean - targets).abs().sum().item()
+            last = perf_counter()
+            compute += last - ready
         if updates:
             scheduler.step()
         train_mae = error / len(train)
         val_mae = mae(predict(model, held, mean, sd, amp))
         if not np.isfinite([train_mae, val_mae]).all():
             raise ValueError("Nonfinite epoch error")
-        if val_mae < best:
+        improved = val_mae < best
+        if improved:
             best, best_epoch = val_mae, epoch
+        if improved and not search:
             torch.save(
                 {
                     "model": model.state_dict(),
@@ -167,6 +199,8 @@ def fit_fold(
                 "train_mae": train_mae,
                 "val_mae": val_mae,
                 "seconds": perf_counter() - tick,
+                "train_wait_s": wait,
+                "train_compute_s": compute,
             }
         )
         pd.DataFrame(history).to_csv(folder / "epochs.csv", index=False)
@@ -178,6 +212,8 @@ def fit_fold(
         print(line, file=log, flush=True)
         if epoch - best_epoch >= cfg["patience"]:
             break
+    if search:
+        return {"val_mae": best, "best_epoch": best_epoch, "timing": history[-1]}
     model.load_state_dict(
         torch.load(checkpoint, map_location="cpu", weights_only=True)["model"]
     )
